@@ -1,10 +1,8 @@
+import { languageProfile } from './profileRegistry';
+import { LanguageProfile, aliasSettingKey, syntaxSymbols } from './symbols';
+
 export interface AliasSettings {
-	enabled: boolean;
-	lineStart: boolean;
-	inline: boolean;
-	table: boolean;
-	link: boolean;
-	extraMappings: string;
+	aliases: Record<string, string[]>;
 }
 
 export interface TextReplacement {
@@ -19,78 +17,96 @@ export const editorCommands = {
 	revert: 'mdSyntaxAliases.revertEditor',
 } as const;
 
-export const settingKeys = {
-	enabled: 'mdSyntaxAliases.enabled',
-	lineStart: 'mdSyntaxAliases.lineStart',
-	inline: 'mdSyntaxAliases.inline',
-	table: 'mdSyntaxAliases.table',
-	link: 'mdSyntaxAliases.link',
-	extraMappings: 'mdSyntaxAliases.extraMappings',
-} as const;
-
-export const defaultSettings: AliasSettings = {
-	enabled: true,
-	lineStart: true,
-	inline: true,
-	table: true,
-	link: true,
-	extraMappings: '',
-};
-
 const ELLIPSIS = '\u2026\u2026';
+const FULLWIDTH_GRAVE = '\uFF40';
 const SCRIPT_LABEL = /^[\w+\-*/=().,]+$/;
 const SCRIPT_LABEL_LIMIT = 40;
-
-const RESERVED = new Set<string>([
-	'》',
-	'＃',
-	'－',
-	'＊',
-	'＿',
-	'｀',
-	'＼',
-	'｜',
-	'～',
-	'【',
-	'】',
-	'（',
-	'）',
-	'！',
-	'＝',
-	'＋',
-	'￥',
-	'¥',
-	'·',
-	'・',
-	'＾',
-	'…',
-]);
-
 const LABEL_LIMIT = 200;
+const DIRECT_SYMBOLS = new Set(['*', '_', '\\', '=', '+', '|', ':', '{', '}', '<']);
+
+export function sanitizeAliasList(parts: readonly string[], symbol: string): string[] {
+	const aliases: string[] = [];
+	const seen = new Set<string>();
+	for (const part of parts) {
+		const token = part.trim();
+		if (!token || token === symbol || seen.has(token)) continue;
+		seen.add(token);
+		aliases.push(token);
+	}
+	return aliases;
+}
+
+export function parseAliasList(raw: string, symbol: string): string[] {
+	if (!raw.trim()) return [];
+	return sanitizeAliasList(raw.split(/[,，]/), symbol);
+}
+
+export function formatAliasList(aliases: readonly string[]): string {
+	return aliases.join(', ');
+}
+
+export function resolveAliases(lists: Record<string, string[]>): Record<string, string[]> {
+	const claimed = new Set<string>();
+	const resolved: Record<string, string[]> = {};
+	for (const spec of syntaxSymbols) {
+		const kept: string[] = [];
+		for (const alias of lists[spec.symbol] ?? []) {
+			if (claimed.has(alias)) continue;
+			claimed.add(alias);
+			kept.push(alias);
+		}
+		resolved[spec.symbol] = kept;
+	}
+	return resolved;
+}
+
+export function aliasesFromProfile(profile: LanguageProfile): Record<string, string[]> {
+	const lists: Record<string, string[]> = {};
+	for (const spec of syntaxSymbols) {
+		lists[spec.symbol] = sanitizeAliasList(profile.aliases[spec.symbol] ?? [], spec.symbol);
+	}
+	return resolveAliases(lists);
+}
+
+const zhCN = languageProfile('zh-CN');
+if (!zhCN) throw new Error('Md Syntax Aliases: missing zh-CN profile');
+
+export const defaultSettings: AliasSettings = {
+	aliases: aliasesFromProfile(zhCN),
+};
 
 export function settingsFromStored(values: Record<string, unknown>): AliasSettings {
-	const extraMappings = values[settingKeys.extraMappings];
-	return {
-		enabled: values[settingKeys.enabled] !== false,
-		lineStart: values[settingKeys.lineStart] !== false,
-		inline: values[settingKeys.inline] !== false,
-		table: values[settingKeys.table] !== false,
-		link: values[settingKeys.link] !== false,
-		extraMappings: typeof extraMappings === 'string' ? extraMappings : '',
-	};
+	const lists: Record<string, string[]> = {};
+	for (const spec of syntaxSymbols) {
+		const key = aliasSettingKey(spec.id);
+		if (!Object.prototype.hasOwnProperty.call(values, key) || values[key] === undefined) {
+			lists[spec.symbol] = [...defaultSettings.aliases[spec.symbol]];
+			continue;
+		}
+		const raw = values[key];
+		lists[spec.symbol] = parseAliasList(typeof raw === 'string' ? raw : '', spec.symbol);
+	}
+	return { aliases: resolveAliases(lists) };
 }
 
 export function normalizeSettings(value: unknown): AliasSettings {
-	if (!value || typeof value !== 'object') return { ...defaultSettings };
-	const record = value as Partial<Record<keyof AliasSettings, unknown>>;
-	return {
-		enabled: record.enabled !== false,
-		lineStart: record.lineStart !== false,
-		inline: record.inline !== false,
-		table: record.table !== false,
-		link: record.link !== false,
-		extraMappings: typeof record.extraMappings === 'string' ? record.extraMappings : '',
-	};
+	if (!value || typeof value !== 'object') return copySettings(defaultSettings);
+	const aliases = (value as { aliases?: unknown }).aliases;
+	if (!aliases || typeof aliases !== 'object') return copySettings(defaultSettings);
+	const lists: Record<string, string[]> = {};
+	for (const spec of syntaxSymbols) {
+		const raw = (aliases as Record<string, unknown>)[spec.symbol];
+		if (Array.isArray(raw)) {
+			lists[spec.symbol] = sanitizeAliasList(raw.filter((item): item is string => typeof item === 'string'), spec.symbol);
+		} else if (typeof raw === 'string') {
+			lists[spec.symbol] = parseAliasList(raw, spec.symbol);
+		} else if (raw === undefined) {
+			lists[spec.symbol] = [...defaultSettings.aliases[spec.symbol]];
+		} else {
+			lists[spec.symbol] = [];
+		}
+	}
+	return { aliases: resolveAliases(lists) };
 }
 
 export function canEvaluateInsertion(inserted: string): boolean {
@@ -103,70 +119,68 @@ export function evaluate(
 	inserted: string,
 	settings: AliasSettings,
 ): TextReplacement | null {
-	if (!settings.enabled) return null;
 	if (!canEvaluateInsertion(inserted)) return null;
 	if (insertPos < 0 || insertPos + inserted.length > doc.length) return null;
 	if (doc.slice(insertPos, insertPos + inserted.length) !== inserted) return null;
 
-	if (settings.inline && inserted === '｀') return replaceInserted(insertPos, inserted, '`');
-	if (settings.inline && isMiddleDot(inserted)) {
+	const symbol = symbolForAlias(settings, inserted);
+	if (symbol === '`' && inserted === FULLWIDTH_GRAVE) return replaceInserted(insertPos, inserted, '`');
+	if (symbol === '`') {
 		const dot = convertMiddleDot(doc, insertPos, inserted);
 		if (dot) return dot;
 	}
 
 	if (isInsideCode(doc, insertPos)) return null;
 
-	if (settings.lineStart) {
-		const prefix = linePrefix(doc, insertPos);
-		if (inserted === '》' && isMarkPrefix(prefix, '>')) return replaceInserted(insertPos, inserted, '>');
-		if (inserted === '＃' && isMarkPrefix(prefix, '#')) return replaceInserted(insertPos, inserted, '#');
-		if (inserted === '－' && isMarkPrefix(prefix, '-')) return replaceInserted(insertPos, inserted, '-');
+	if ((inserted === ELLIPSIS || inserted === '\u2026') && ellipsisOwnedByCaret(settings.aliases)) {
+		return convertSuperscript(doc, insertPos, inserted);
 	}
 
-	if (settings.inline) {
-		if (inserted === '＊') return replaceInserted(insertPos, inserted, '*');
-		if (inserted === '＿') return replaceInserted(insertPos, inserted, '_');
-		if (inserted === '＼') return replaceInserted(insertPos, inserted, '\\');
-		if (inserted === '＝') return replaceInserted(insertPos, inserted, '=');
-		if (inserted === '＋') return replaceInserted(insertPos, inserted, '+');
-		if (inserted === '＾') return replaceInserted(insertPos, inserted, '^');
-		if (inserted === '～') {
-			const paired = convertTildePair(doc, insertPos);
-			if (paired) return paired;
-			const subscript = convertSubscript(doc, insertPos);
-			if (subscript) return subscript;
-		}
-		if (isYen(inserted)) {
-			const yen = convertYen(doc, insertPos, inserted);
-			if (yen) return yen;
-		}
-		const superscript = convertSuperscript(doc, insertPos, inserted);
-		if (superscript) return superscript;
+	if (!symbol) return null;
+
+	if (symbol === '#' || symbol === '>' || symbol === '-') {
+		if (isMarkPrefix(linePrefix(doc, insertPos), symbol)) return replaceInserted(insertPos, inserted, symbol);
+		return null;
 	}
 
-	if (settings.table && inserted === '｜') return replaceInserted(insertPos, inserted, '|');
-
-	if (settings.link) {
-		if (inserted === '【') {
-			const image = convertImageMarker(doc, insertPos);
-			if (image) return image;
-		}
-		if (inserted === '（') {
-			const link = convertLinkOpener(doc, insertPos);
-			if (link) return link;
-		}
-		if (inserted === '）') {
-			const close = convertLinkCloser(doc, insertPos);
-			if (close) return close;
-		}
+	if (symbol === '.') {
+		if (isOrderedListPrefix(linePrefix(doc, insertPos))) return replaceInserted(insertPos, inserted, '.');
+		return null;
 	}
 
-	if (!RESERVED.has(inserted)) {
-		const mapped = parseExtraMappings(settings.extraMappings).get(inserted);
-		if (mapped !== undefined) return replaceInserted(insertPos, inserted, mapped);
+	if (DIRECT_SYMBOLS.has(symbol)) return replaceInserted(insertPos, inserted, symbol);
+
+	if (symbol === '~') {
+		const tildeAliases = settings.aliases['~'] ?? [];
+		const paired = convertTildePair(doc, insertPos, inserted, tildeAliases);
+		if (paired) return paired;
+		return convertSubscript(doc, insertPos, inserted, tildeAliases);
 	}
 
+	if (symbol === '$') return convertYen(doc, insertPos, inserted, settings.aliases['$'] ?? []);
+	if (symbol === '^') return replaceInserted(insertPos, inserted, '^');
+	if (symbol === '[') return convertImageMarker(doc, insertPos, inserted, settings.aliases['!'] ?? []);
+	if (symbol === '(') return convertLinkOpener(doc, insertPos, inserted, settings.aliases['['] ?? [], settings.aliases[']'] ?? []);
+	if (symbol === ')') return convertLinkCloser(doc, insertPos, inserted);
 	return null;
+}
+
+function copySettings(settings: AliasSettings): AliasSettings {
+	const lists: Record<string, string[]> = {};
+	for (const spec of syntaxSymbols) lists[spec.symbol] = [...(settings.aliases[spec.symbol] ?? [])];
+	return { aliases: resolveAliases(lists) };
+}
+
+function symbolForAlias(settings: AliasSettings, inserted: string): string | null {
+	for (const spec of syntaxSymbols) {
+		if ((settings.aliases[spec.symbol] ?? []).includes(inserted)) return spec.symbol;
+	}
+	return null;
+}
+
+function ellipsisOwnedByCaret(aliases: Record<string, string[]>): boolean {
+	const list = aliases['^'] ?? [];
+	return list.includes(ELLIPSIS) || list.includes('\u2026');
 }
 
 function codePointLength(text: string): number {
@@ -187,19 +201,18 @@ function linePrefix(doc: string, pos: number): string {
 	return doc.slice(lineStart, pos).replace(/\r/g, '');
 }
 
+function isOrderedListPrefix(prefix: string): boolean {
+	let index = 0;
+	while (index < prefix.length && (prefix[index] === ' ' || prefix[index] === '\t')) index += 1;
+	const digits = prefix.slice(index);
+	return digits.length >= 1 && digits.length <= 9 && /^[0-9]+$/.test(digits);
+}
+
 function isMarkPrefix(prefix: string, ascii: string): boolean {
 	let index = 0;
 	while (index < prefix.length && (prefix[index] === ' ' || prefix[index] === '\t')) index += 1;
 	while (index < prefix.length && prefix[index] === ascii) index += 1;
 	return index === prefix.length;
-}
-
-function isMiddleDot(inserted: string): boolean {
-	return inserted === '\u00B7' || inserted === '\u30FB';
-}
-
-function isYen(inserted: string): boolean {
-	return inserted === '\uFFE5' || inserted === '\u00A5';
 }
 
 function isDelimiterStart(doc: string, pos: number): boolean {
@@ -224,12 +237,12 @@ function isClosingFenceLine(doc: string, pos: number): boolean {
 	return /^( {0,3})`*$/.test(linePrefix(doc, pos));
 }
 
-function convertYen(doc: string, insertPos: number, inserted: string): TextReplacement | null {
+function convertYen(doc: string, insertPos: number, inserted: string, dollarAliases: readonly string[]): TextReplacement | null {
 	const previous = insertPos > 0 ? doc[insertPos - 1] : undefined;
 	if (previous === '$') return replaceInserted(insertPos, inserted, '$');
-	if (isYen(previous || '')) {
+	if (previous && dollarAliases.includes(previous)) {
 		let runStart = insertPos - 1;
-		while (runStart > 0 && isYen(doc[runStart - 1])) runStart -= 1;
+		while (runStart > 0 && dollarAliases.includes(doc[runStart - 1])) runStart -= 1;
 		if (!isDelimiterStart(doc, runStart)) return null;
 		const from = runStart;
 		const to = insertPos + inserted.length;
@@ -245,15 +258,19 @@ function convertYen(doc: string, insertPos: number, inserted: string): TextRepla
 	return null;
 }
 
-function convertSubscript(doc: string, insertPos: number): TextReplacement | null {
+function isTildeChar(char: string, tildeAliases: readonly string[]): boolean {
+	return char === '~' || tildeAliases.includes(char);
+}
+
+function convertSubscript(doc: string, insertPos: number, inserted: string, tildeAliases: readonly string[]): TextReplacement | null {
 	const lineStart = doc.lastIndexOf('\n', insertPos - 1) + 1;
 	const lineBefore = doc.slice(lineStart, insertPos);
-	const openRel = findSingleTilde(lineBefore);
+	const openRel = findSingleTilde(lineBefore, tildeAliases);
 	if (openRel < 0) return null;
 	const label = lineBefore.slice(openRel + 1);
 	if (!isScriptLabel(label)) return null;
 	const from = lineStart + openRel;
-	const to = insertPos + 1;
+	const to = insertPos + inserted.length;
 	return {
 		from,
 		to,
@@ -262,13 +279,13 @@ function convertSubscript(doc: string, insertPos: number): TextReplacement | nul
 	};
 }
 
-function findSingleTilde(lineBefore: string): number {
+function findSingleTilde(lineBefore: string, tildeAliases: readonly string[]): number {
 	for (let index = lineBefore.length - 1; index >= 0; index -= 1) {
 		const char = lineBefore[index];
-		if (char !== '~' && char !== '～') continue;
+		if (!isTildeChar(char, tildeAliases)) continue;
 		const previous = index > 0 ? lineBefore[index - 1] : '';
 		const next = lineBefore[index + 1] || '';
-		if (previous === '~' || previous === '～' || next === '~' || next === '～') continue;
+		if (isTildeChar(previous, tildeAliases) || isTildeChar(next, tildeAliases)) continue;
 		return index;
 	}
 	return -1;
@@ -304,30 +321,34 @@ function isScriptLabel(label: string): boolean {
 	return label.length > 0 && label.length <= SCRIPT_LABEL_LIMIT && SCRIPT_LABEL.test(label);
 }
 
-function convertTildePair(doc: string, insertPos: number): TextReplacement | null {
+function convertTildePair(doc: string, insertPos: number, inserted: string, tildeAliases: readonly string[]): TextReplacement | null {
 	if (insertPos === 0) return null;
 	const previous = doc[insertPos - 1];
-	if (previous !== '～' && previous !== '~') return null;
+	if (!isTildeChar(previous, tildeAliases)) return null;
 	if (previous === '~' && /^( {0,3})~{3,}$/.test(linePrefix(doc, insertPos))) return null;
+	const from = insertPos - 1;
+	const to = insertPos + inserted.length;
 	return {
-		from: insertPos - 1,
-		to: insertPos + 1,
+		from,
+		to,
 		insert: '~~',
-		original: doc.slice(insertPos - 1, insertPos + 1),
+		original: doc.slice(from, to),
 	};
 }
 
-function convertImageMarker(doc: string, insertPos: number): TextReplacement | null {
+function convertImageMarker(doc: string, insertPos: number, inserted: string, bangAliases: readonly string[]): TextReplacement | null {
 	if (insertPos === 0) return null;
 	const bang = doc[insertPos - 1];
-	if (bang !== '！' && bang !== '!') return null;
+	if (bang !== '!' && !bangAliases.includes(bang)) return null;
 	const beforeBang = insertPos === 1 ? undefined : doc[insertPos - 2];
 	if (!isLineBoundary(beforeBang)) return null;
+	const from = insertPos - 1;
+	const to = insertPos + inserted.length;
 	return {
-		from: insertPos - 1,
-		to: insertPos + 1,
+		from,
+		to,
 		insert: '![',
-		original: doc.slice(insertPos - 1, insertPos + 1),
+		original: doc.slice(from, to),
 	};
 }
 
@@ -335,17 +356,23 @@ function isLineBoundary(char: string | undefined): boolean {
 	return char === undefined || char === ' ' || char === '\t' || char === '\n' || char === '\r';
 }
 
-function convertLinkOpener(doc: string, insertPos: number): TextReplacement | null {
+function convertLinkOpener(
+	doc: string,
+	insertPos: number,
+	inserted: string,
+	openAliases: readonly string[],
+	closeAliases: readonly string[],
+): TextReplacement | null {
 	if (insertPos === 0) return null;
 	const closing = doc[insertPos - 1];
-	if (closing !== '】' && closing !== ']') return null;
+	if (closing !== ']' && !closeAliases.includes(closing)) return null;
 
 	const lineStart = doc.lastIndexOf('\n', insertPos - 1) + 1;
 	const beforeClosing = doc.slice(lineStart, insertPos - 1);
 	let openIndex = -1;
 	for (let index = beforeClosing.length - 1; index >= 0; index -= 1) {
 		const char = beforeClosing[index];
-		if (char === '【' || char === '[') {
+		if (char === '[' || openAliases.includes(char)) {
 			openIndex = index;
 			break;
 		}
@@ -356,7 +383,7 @@ function convertLinkOpener(doc: string, insertPos: number): TextReplacement | nu
 	if (label.length > LABEL_LIMIT) return null;
 
 	const from = lineStart + openIndex;
-	const to = insertPos + 1;
+	const to = insertPos + inserted.length;
 	return {
 		from,
 		to,
@@ -365,13 +392,13 @@ function convertLinkOpener(doc: string, insertPos: number): TextReplacement | nu
 	};
 }
 
-function convertLinkCloser(doc: string, insertPos: number): TextReplacement | null {
+function convertLinkCloser(doc: string, insertPos: number, inserted: string): TextReplacement | null {
 	const lineStart = doc.lastIndexOf('\n', insertPos - 1) + 1;
 	const lineBefore = doc.slice(lineStart, insertPos);
 	const marker = lineBefore.lastIndexOf('](');
 	if (marker < 0) return null;
 	if (lineBefore.slice(marker + 2).includes(')')) return null;
-	return replaceInserted(insertPos, '）', ')');
+	return replaceInserted(insertPos, inserted, ')');
 }
 
 function isInsideCode(doc: string, pos: number): boolean {
@@ -419,18 +446,4 @@ function unescapedCharCount(text: string, marker: string): number {
 		if (slashes % 2 === 0) count += 1;
 	}
 	return count;
-}
-
-function parseExtraMappings(raw: string): Map<string, string> {
-	const mappings = new Map<string, string>();
-	if (!raw.trim()) return mappings;
-	for (const part of raw.split(/[,，]/)) {
-		const tokens = part.trim().split(/\s+/);
-		if (tokens.length < 2) continue;
-		const from = tokens[0];
-		const to = tokens.slice(1).join(' ');
-		if (codePointLength(from) !== 1 || !to || RESERVED.has(from)) continue;
-		mappings.set(from, to);
-	}
-	return mappings;
 }

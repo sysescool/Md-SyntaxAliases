@@ -7,6 +7,8 @@
 		"jsx": "react",
 		"allowJs": true,
 		"skipLibCheck": true,
+		"resolveJsonModule": true,
+		"esModuleInterop": true,
 		"baseUrl": "."
 	},
 	"exclude": ["src/**/*.test.ts"]

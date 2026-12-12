@@ -1,6 +1,18 @@
 import * as assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { AliasSettings, defaultSettings, evaluate, TextReplacement } from './rules';
+import { renderAliasDialog } from './aliasDialog';
+import { languageProfiles } from './profileRegistry';
+import {
+	AliasSettings,
+	defaultSettings,
+	evaluate,
+	formatAliasList,
+	normalizeSettings,
+	parseAliasList,
+	settingsFromStored,
+	TextReplacement,
+} from './rules';
+import { aliasSettingKey, syntaxSymbols } from './symbols';
 
 function typeChar(before: string, inserted: string, settings: AliasSettings = defaultSettings): TextReplacement | null {
 	return evaluate(before + inserted, before.length, inserted, settings);
@@ -40,6 +52,15 @@ function typeText(input: string, settings: AliasSettings = defaultSettings, grou
 	return doc;
 }
 
+function withAliases(overrides: Record<string, string[]>, base: AliasSettings = defaultSettings): AliasSettings {
+	return normalizeSettings({
+		aliases: {
+			...base.aliases,
+			...overrides,
+		},
+	});
+}
+
 describe('line-start marks', () => {
 	it('converts a blockquote marker at the start of a line', () => {
 		expectReplace('', '》', '>');
@@ -62,13 +83,6 @@ describe('line-start marks', () => {
 		expectReplace('--', '－', '-');
 		expectKeep('2024', '－');
 	});
-
-	it('respects the line-start switch', () => {
-		const settings = { ...defaultSettings, lineStart: false };
-		expectKeep('', '》', settings);
-		expectKeep('', '＃', settings);
-		expectKeep('', '－', settings);
-	});
 });
 
 describe('inline marks', () => {
@@ -86,19 +100,11 @@ describe('inline marks', () => {
 		expectReplace('~~', '～', '~~', 1);
 		expectKeep('~~~', '～');
 	});
-
-	it('respects the inline switch', () => {
-		const settings = { ...defaultSettings, inline: false };
-		expectKeep('这是', '＊', settings);
-		expectKeep('～', '～', settings);
-		expectKeep('', '｀', settings);
-	});
 });
 
 describe('tables, links, and images', () => {
 	it('converts a fullwidth pipe anywhere outside code', () => {
 		expectReplace('a', '｜', '|');
-		expectKeep('a', '｜', { ...defaultSettings, table: false });
 	});
 
 	it('converts an image marker only after whitespace', () => {
@@ -122,13 +128,6 @@ describe('tables, links, and images', () => {
 		expectKeep('（你好', '）');
 		expectKeep('计算 (a', '）');
 	});
-
-	it('respects the link switch', () => {
-		const settings = { ...defaultSettings, link: false };
-		expectKeep('【文字】', '（', settings);
-		expectKeep('！', '【', settings);
-		expectKeep('[文字](url', '）', settings);
-	});
 });
 
 describe('code regions', () => {
@@ -146,12 +145,6 @@ describe('code regions', () => {
 		expectReplace('`code`', '｜', '|');
 		expectReplace('\\`', '｜', '|');
 		expectReplace('`code', '｀', '`');
-	});
-
-	it('does not apply extra mappings inside code', () => {
-		const settings = { ...defaultSettings, extraMappings: '※ *' };
-		expectKeep('```\n', '※', settings);
-		expectReplace('done ', '※', '*', 0, settings);
 	});
 });
 
@@ -206,15 +199,6 @@ describe('math, code dots, and extended syntax', () => {
 		expectKeep('`x', '＝');
 		expectKeep('```\n', '＋');
 	});
-
-	it('respects the inline switch', () => {
-		const settings = { ...defaultSettings, inline: false };
-		expectKeep('', '￥', settings);
-		expectKeep('', '\u00B7', settings);
-		expectKeep('', '＝', settings);
-		expectKeep('～sub', '～', settings);
-		expectKeep(`x${dots}2`, dots, settings);
-	});
 });
 
 describe('typed sequences for the added syntax', () => {
@@ -262,29 +246,48 @@ describe('typed sequences for the added syntax', () => {
 		assert.equal(typeText('x…………'), 'x…………');
 		assert.equal(typeText('他说……然后……'), '他说……然后……');
 	});
-
-	it('leaves the new sequences unchanged when inline replacement is off', () => {
-		const settings = { ...defaultSettings, inline: false };
-		assert.equal(typeText('￥x￥', settings), '￥x￥');
-		assert.equal(typeText('···', settings), '···');
-		assert.equal(typeText('＝＝mark＝＝', settings), '＝＝mark＝＝');
-		assert.equal(typeText('＋＋insert＋＋', settings), '＋＋insert＋＋');
-		assert.equal(typeText('～sub～', settings), '～sub～');
-		assert.equal(typeText('x……2……', settings), 'x……2……');
-	});
 });
 
-describe('extra mappings and guards', () => {
-	it('applies a custom one-character mapping', () => {
-		const settings = { ...defaultSettings, extraMappings: '※ *' };
-		expectReplace('', '※', '*', 0, settings);
+describe('simplified Chinese defaults', () => {
+	it('loads the zh-CN profile, including symbols that stay empty', () => {
+		assert.equal(languageProfiles.length, 1);
+		assert.equal(languageProfiles[0].id, 'zh-CN');
+		assert.equal(languageProfiles[0].name, '中文（简体）');
+		assert.deepEqual(defaultSettings.aliases['#'], ['\uFF03']);
+		assert.deepEqual(defaultSettings.aliases['>'], ['\u300B']);
+		assert.deepEqual(defaultSettings.aliases['-'], ['\uFF0D']);
+		assert.deepEqual(defaultSettings.aliases['*'], ['\uFF0A']);
+		assert.deepEqual(defaultSettings.aliases['_'], ['\uFF3F']);
+		assert.deepEqual(defaultSettings.aliases['`'], ['\uFF40', '\u00B7', '\u30FB']);
+		assert.deepEqual(defaultSettings.aliases['~'], ['\uFF5E']);
+		assert.deepEqual(defaultSettings.aliases['^'], ['\uFF3E', '\u2026\u2026']);
+		assert.deepEqual(defaultSettings.aliases['='], ['\uFF1D']);
+		assert.deepEqual(defaultSettings.aliases['+'], ['\uFF0B']);
+		assert.deepEqual(defaultSettings.aliases['\\'], ['\uFF3C']);
+		assert.deepEqual(defaultSettings.aliases['$'], ['\u00A5', '\uFFE5']);
+		assert.deepEqual(defaultSettings.aliases['|'], ['\uFF5C']);
+		assert.deepEqual(defaultSettings.aliases['!'], ['\uFF01']);
+		assert.deepEqual(defaultSettings.aliases['['], ['\u3010']);
+		assert.deepEqual(defaultSettings.aliases[']'], ['\u3011']);
+		assert.deepEqual(defaultSettings.aliases['('], ['\uFF08']);
+		assert.deepEqual(defaultSettings.aliases[')'], ['\uFF09']);
+		assert.deepEqual(defaultSettings.aliases['.'], ['\u3002']);
+		assert.deepEqual(defaultSettings.aliases[':'], []);
+		assert.deepEqual(defaultSettings.aliases['{'], []);
+		assert.deepEqual(defaultSettings.aliases['}'], []);
+		assert.deepEqual(defaultSettings.aliases['<'], []);
 	});
 
-	it('ignores reserved characters and malformed entries in the extra list', () => {
-		const settings = { ...defaultSettings, extraMappings: '》 x,你好 y,※,，※ *' };
-		expectKeep('第', '》', { ...settings, lineStart: false });
-		expectReplace('', '※', '*', 0, settings);
-		expectKeep('', '你好', settings);
+	it('converts a Chinese full stop only after an ordered-list number', () => {
+		expectReplace('1', '。', '.');
+		expectReplace('  12', '。', '.');
+		expectReplace('\t3', '。', '.');
+		expectKeep('', '。');
+		expectKeep('句', '。');
+		expectKeep('价格3', '。');
+		expectKeep('1.2', '。');
+		expectKeep('1234567890', '。');
+		expectKeep('```\n1', '。');
 	});
 
 	it('leaves prose punctuation and multi-character input unchanged', () => {
@@ -295,29 +298,99 @@ describe('extra mappings and guards', () => {
 		expectKeep('', '你好');
 		expectKeep('', '！');
 	});
+});
 
-	it('does nothing when the plugin is disabled', () => {
-		const settings = { ...defaultSettings, enabled: false, extraMappings: '＋ +' };
-		expectKeep('', '》', settings);
-		expectKeep('', '＋', settings);
+describe('alias lists', () => {
+	it('splits on commas and drops the syntax symbol itself', () => {
+		assert.deepEqual(parseAliasList(' ¥, ￥，€, $, , ＊ ', '$'), ['\u00A5', '\uFFE5', '€', '＊']);
+		assert.equal(formatAliasList(['¥', '￥']), '¥, ￥');
 	});
 
-	it('uses the fullwidth code points these rules are written for', () => {
-		assert.equal('》'.codePointAt(0), 0x300b);
-		assert.equal('＃'.codePointAt(0), 0xff03);
-		assert.equal('－'.codePointAt(0), 0xff0d);
-		assert.equal('＊'.codePointAt(0), 0xff0a);
-		assert.equal('＿'.codePointAt(0), 0xff3f);
-		assert.equal('｀'.codePointAt(0), 0xff40);
-		assert.equal('＼'.codePointAt(0), 0xff3c);
-		assert.equal('｜'.codePointAt(0), 0xff5c);
-		assert.equal('～'.codePointAt(0), 0xff5e);
-		assert.equal('—'.codePointAt(0), 0x2014);
-		assert.equal('￥'.codePointAt(0), 0xffe5);
-		assert.equal('\u00B7'.codePointAt(0), 0x00b7);
-		assert.equal('＝'.codePointAt(0), 0xff1d);
-		assert.equal('＋'.codePointAt(0), 0xff0b);
-		assert.equal('＾'.codePointAt(0), 0xff3e);
-		assert.equal('\u2026'.codePointAt(0), 0x2026);
+	it('reads stored comma-separated settings', () => {
+		const values: Record<string, unknown> = {};
+		for (const spec of syntaxSymbols) {
+			values[aliasSettingKey(spec.id)] = spec.symbol === '$' ? '€，¥, ￥' : formatAliasList(defaultSettings.aliases[spec.symbol]);
+		}
+		const settings = settingsFromStored(values);
+		assert.deepEqual(settings.aliases['$'], ['€', '\u00A5', '\uFFE5']);
+		assert.deepEqual(settings.aliases['#'], defaultSettings.aliases['#']);
+	});
+
+	it('falls back to the default profile when settings are missing', () => {
+		assert.deepEqual(normalizeSettings(null).aliases, defaultSettings.aliases);
+	});
+
+	it('uses the dollar rule for every alias in the $ list', () => {
+		const settings = withAliases({ '$': ['¥', '￥', '€'] });
+		expectReplace('', '€', '$', 0, settings);
+		expectReplace('€', '€', '$$', 1, settings);
+		expectReplace('￥', '€', '$$', 1, settings);
+		expectKeep('价格', '€', settings);
+		expectReplace('', '￥', '$', 0, settings);
+		assert.equal(typeText('€x€', settings), '$x$');
+	});
+
+	it('gives a repeated alias to the symbol listed earlier', () => {
+		const star = syntaxSymbols.findIndex(spec => spec.symbol === '*');
+		const dollar = syntaxSymbols.findIndex(spec => spec.symbol === '$');
+		assert.ok(star >= 0 && dollar > star);
+		const settings = withAliases({
+			'*': ['€', ...defaultSettings.aliases['*']],
+			'$': ['€', ...defaultSettings.aliases['$']],
+		});
+		expectReplace('价格', '€', '*', 0, settings);
+		expectReplace('', '￥', '$', 0, settings);
+		assert.ok(!settings.aliases['$'].includes('€'));
+	});
+
+	it('leaves a symbol unchanged when its list is empty', () => {
+		const settings = withAliases({ '>': [] });
+		expectKeep('', '》', settings);
+		expectReplace('', '＃', '#', 0, settings);
+	});
+
+	it('replaces a filled-in alias for symbols that have no default', () => {
+		expectKeep('', '．');
+		const settings = withAliases({ '.': ['．'] });
+		expectReplace('1', '．', '.', 0, settings);
+		expectKeep('```\n', '．', settings);
+	});
+
+	it('follows the backtick rule for aliases other than the fullwidth grave', () => {
+		const settings = withAliases({ '`': ['｀', '·', '・', '※'] });
+		expectReplace('', '※', '`', 0, settings);
+		expectKeep('迈克尔', '※', settings);
+		expectReplace('```\n', '｀', '`', 0, settings);
+	});
+
+	it('does not convert a custom alias inside code', () => {
+		const settings = withAliases({ '*': ['＊', '※'] });
+		expectKeep('```\n', '※', settings);
+		expectReplace('done ', '※', '*', 0, settings);
+	});
+
+	it('renders one editable row for every syntax symbol', () => {
+		const html = renderAliasDialog({
+			profileId: 'zh-CN',
+			profiles: [{ id: 'zh-CN', name: '中文（简体）' }],
+			aliases: { dollar: '¥, ￥' },
+		});
+		assert.match(html, /name="dollar" value="¥, ￥"/);
+		assert.match(html, /<th class="sym" scope="row">\$<\/th>/);
+		for (const spec of syntaxSymbols) assert.match(html, new RegExp(`name="${spec.id}"`));
+	});
+
+	it('uses the tilde and link rules for added aliases', () => {
+		const tilde = withAliases({ '~': ['～', '〜'] });
+		expectKeep('5', '〜', tilde);
+		expectReplace('〜', '〜', '~~', 1, tilde);
+		expectReplace('〜sub', '〜', '~sub~', 4, tilde);
+
+		const link = withAliases({
+			'!': ['！', '¡'],
+			'[': ['【', '［'],
+		});
+		expectKeep('', '¡', link);
+		expectReplace('¡', '［', '![', 1, link);
 	});
 });
