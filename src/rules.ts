@@ -1,8 +1,9 @@
 import { languageProfile } from './profileRegistry';
-import { LanguageProfile, aliasSettingKey, syntaxSymbols } from './symbols';
+import { LanguageProfile, aliasSettingKey, defaultDelayMs, settingKeys, syntaxSymbols } from './symbols';
 
 export interface AliasSettings {
 	aliases: Record<string, string[]>;
+	delayMs: number;
 }
 
 export interface TextReplacement {
@@ -73,7 +74,14 @@ if (!zhCN) throw new Error('Md Syntax Aliases: missing zh-CN profile');
 
 export const defaultSettings: AliasSettings = {
 	aliases: aliasesFromProfile(zhCN),
+	delayMs: defaultDelayMs,
 };
+
+export function normalizeDelay(value: unknown): number {
+	const number = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
+	if (!Number.isFinite(number) || number < 0) return defaultDelayMs;
+	return Math.round(number);
+}
 
 export function settingsFromStored(values: Record<string, unknown>): AliasSettings {
 	const lists: Record<string, string[]> = {};
@@ -86,13 +94,21 @@ export function settingsFromStored(values: Record<string, unknown>): AliasSettin
 		const raw = values[key];
 		lists[spec.symbol] = parseAliasList(typeof raw === 'string' ? raw : '', spec.symbol);
 	}
-	return { aliases: resolveAliases(lists) };
+	return { aliases: resolveAliases(lists), delayMs: readDelay(values) };
+}
+
+function readDelay(values: Record<string, unknown>): number {
+	if (!Object.prototype.hasOwnProperty.call(values, settingKeys.delay) || values[settingKeys.delay] === undefined) {
+		return defaultDelayMs;
+	}
+	return normalizeDelay(values[settingKeys.delay]);
 }
 
 export function normalizeSettings(value: unknown): AliasSettings {
 	if (!value || typeof value !== 'object') return copySettings(defaultSettings);
 	const aliases = (value as { aliases?: unknown }).aliases;
-	if (!aliases || typeof aliases !== 'object') return copySettings(defaultSettings);
+	const delayMs = normalizeDelay((value as { delayMs?: unknown }).delayMs);
+	if (!aliases || typeof aliases !== 'object') return { ...copySettings(defaultSettings), delayMs };
 	const lists: Record<string, string[]> = {};
 	for (const spec of syntaxSymbols) {
 		const raw = (aliases as Record<string, unknown>)[spec.symbol];
@@ -106,7 +122,7 @@ export function normalizeSettings(value: unknown): AliasSettings {
 			lists[spec.symbol] = [];
 		}
 	}
-	return { aliases: resolveAliases(lists) };
+	return { aliases: resolveAliases(lists), delayMs };
 }
 
 export function canEvaluateInsertion(inserted: string): boolean {
@@ -168,7 +184,7 @@ export function evaluate(
 function copySettings(settings: AliasSettings): AliasSettings {
 	const lists: Record<string, string[]> = {};
 	for (const spec of syntaxSymbols) lists[spec.symbol] = [...(settings.aliases[spec.symbol] ?? [])];
-	return { aliases: resolveAliases(lists) };
+	return { aliases: resolveAliases(lists), delayMs: settings.delayMs };
 }
 
 function symbolForAlias(settings: AliasSettings, inserted: string): string | null {

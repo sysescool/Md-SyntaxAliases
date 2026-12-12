@@ -40,7 +40,10 @@ export const syntaxSymbols: SyntaxSymbol[] = [
 
 export const settingKeys = {
 	profile: 'mdSyntaxAliases.profile',
+	delay: 'mdSyntaxAliases.delay',
 } as const;
+
+export const defaultDelayMs = 100;
 
 export function aliasSettingKey(id: string): string {
 	return `mdSyntaxAliases.alias.${id}`;

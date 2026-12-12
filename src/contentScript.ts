@@ -44,6 +44,7 @@ export default (context: ContentScriptContext) => {
 				swallowDelete = false;
 				private applying = false;
 				private pending: TextReplacement | null = null;
+				private timer: ReturnType<typeof setTimeout> | null = null;
 				private waitingCompose = false;
 				private restoreJob: { at: number; text: string } | null = null;
 
@@ -78,6 +79,7 @@ export default (context: ContentScriptContext) => {
 						return false;
 					}
 					this.pending = null;
+					this.clearTimer();
 					this.swallowHistory = true;
 					this.placeOriginal(view, span.from, span.to, span.original);
 					setTimeout(() => {
@@ -101,6 +103,8 @@ export default (context: ContentScriptContext) => {
 					}
 					if (backward ? selection.head !== to : selection.head !== from) return false;
 
+					this.pending = null;
+					this.clearTimer();
 					this.swallowDelete = true;
 					setTimeout(() => {
 						this.swallowDelete = false;
@@ -214,15 +218,28 @@ export default (context: ContentScriptContext) => {
 					const changing = update.transactions.filter(tr => tr.docChanged);
 					if (changing.length !== 1) return;
 					const insertion = singleTypedCharacter(changing[0]);
-					if (!insertion || this.shieldCovers(insertion)) return;
-
-					const spec = evaluate(update.state.doc.toString(), insertion.from, insertion.text, settings.current);
+					if (!insertion) return;
 					const view = update.view;
+					const composing = view.composing || view.compositionStarted;
+
+					let from = insertion.from;
+					let doc = update.state.doc.toString();
+					if (this.pending && !composing) {
+						const pending = this.pending;
+						if (this.flushNow(view)) {
+							from = shiftAfterReplacement(pending, from);
+							doc = view.state.doc.toString();
+						}
+					}
+					if (this.shieldCovers({ from, text: insertion.text })) return;
+
+					const spec = evaluate(doc, from, insertion.text, settings.current);
 					// Input methods commit the final character after compositionend.
 					// Replacing during the session lets that commit join the replacement,
 					// so one undo skips the character the user actually typed.
-					if (view.composing || view.compositionStarted) {
+					if (composing) {
 						this.pending = spec;
+						this.clearTimer();
 						this.armComposition(view);
 						return;
 					}
@@ -239,25 +256,41 @@ export default (context: ContentScriptContext) => {
 						if (view.composing || view.compositionStarted) return;
 						this.waitingCompose = false;
 						view.contentDOM.removeEventListener('compositionend', finish);
-						this.scheduleFlush(view, 50);
+						this.scheduleFlush(view);
 					};
 					view.contentDOM.addEventListener('compositionend', finish);
 					setTimeout(finish, 0);
 				}
 
-				private scheduleFlush(view: EditorView, delay = 0) {
-					setTimeout(() => this.flush(view), delay);
+				private clearTimer() {
+					if (this.timer === null) return;
+					clearTimeout(this.timer);
+					this.timer = null;
 				}
 
-				private flush(view: EditorView) {
+				private scheduleFlush(view: EditorView) {
+					this.clearTimer();
+					const delay = Math.max(0, settings.current.delayMs);
+					this.timer = setTimeout(() => {
+						this.timer = null;
+						this.flush(view);
+					}, delay);
+				}
+
+				private flushNow(view: EditorView): boolean {
+					this.clearTimer();
+					return this.flush(view);
+				}
+
+				private flush(view: EditorView): boolean {
 					if (view.composing || view.compositionStarted) {
 						this.armComposition(view);
-						return;
+						return false;
 					}
 					const spec = this.pending;
 					this.pending = null;
-					if (!spec) return;
-					this.apply(view, spec);
+					if (!spec) return false;
+					return this.apply(view, spec);
 				}
 
 				private shieldCovers(insertion: { from: number; text: string }): boolean {
@@ -314,9 +347,9 @@ export default (context: ContentScriptContext) => {
 					}
 				}
 
-				private apply(view: EditorView, spec: TextReplacement) {
+				private apply(view: EditorView, spec: TextReplacement): boolean {
 					try {
-						if (view.state.doc.sliceString(spec.from, spec.to) !== spec.original) return;
+						if (view.state.doc.sliceString(spec.from, spec.to) !== spec.original) return false;
 						this.applying = true;
 						this.last = {
 							from: spec.from,
@@ -326,18 +359,24 @@ export default (context: ContentScriptContext) => {
 						};
 						this.top = true;
 						this.shield = null;
+						const main = view.state.selection.main;
 						view.dispatch({
 							changes: { from: spec.from, to: spec.to, insert: spec.insert },
-							selection: EditorSelection.cursor(spec.from + spec.insert.length),
+							selection: EditorSelection.single(
+								shiftAfterReplacement(spec, main.anchor),
+								shiftAfterReplacement(spec, main.head),
+							),
 							annotations: aliasAnnotations(),
 						});
 					} catch (error) {
 						this.last = null;
 						this.top = false;
 						console.warn('Md Syntax Aliases: replacement failed', error);
+						return false;
 					} finally {
 						this.applying = false;
 					}
+					return true;
 				}
 			});
 
@@ -398,6 +437,13 @@ export default (context: ContentScriptContext) => {
 		},
 	};
 };
+
+function shiftAfterReplacement(spec: TextReplacement, pos: number): number {
+	const delta = spec.insert.length - (spec.to - spec.from);
+	if (pos >= spec.to) return pos + delta;
+	if (pos > spec.from) return spec.from + spec.insert.length;
+	return pos;
+}
 
 function isHistoryUpdate(update: ViewUpdate): boolean {
 	return update.transactions.some(tr =>

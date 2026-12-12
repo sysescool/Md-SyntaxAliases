@@ -74,6 +74,16 @@ async function registerSettings(): Promise<void> {
 	for (const profile of languageProfiles) profileOptions[profile.id] = profile.name;
 
 	const settings: Record<string, SettingItem> = {
+		[settingKeys.delay]: {
+			section: sectionName,
+			public: true,
+			type: SettingItemType.Int,
+			value: defaultSettings.delayMs,
+			minimum: 0,
+			step: 10,
+			label: '替换延迟（毫秒）',
+			description: '字符先出现在屏幕上，等这么久再替换。如果这段时间里又输入了下一个字符，立刻替换上一个。',
+		},
 		[settingKeys.profile]: {
 			section: sectionName,
 			public: true,
@@ -155,7 +165,10 @@ async function applySelectedProfile(): Promise<void> {
 }
 
 async function readSettings(): Promise<AliasSettings> {
-	const values = await joplin.settings.values(syntaxSymbols.map(spec => aliasSettingKey(spec.id)));
+	const values = await joplin.settings.values([
+		settingKeys.delay,
+		...syntaxSymbols.map(spec => aliasSettingKey(spec.id)),
+	]);
 	return settingsFromStored(values);
 }
 

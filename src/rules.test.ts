@@ -12,7 +12,7 @@ import {
 	settingsFromStored,
 	TextReplacement,
 } from './rules';
-import { aliasSettingKey, syntaxSymbols } from './symbols';
+import { aliasSettingKey, settingKeys, syntaxSymbols } from './symbols';
 
 function typeChar(before: string, inserted: string, settings: AliasSettings = defaultSettings): TextReplacement | null {
 	return evaluate(before + inserted, before.length, inserted, settings);
@@ -318,6 +318,15 @@ describe('alias lists', () => {
 
 	it('falls back to the default profile when settings are missing', () => {
 		assert.deepEqual(normalizeSettings(null).aliases, defaultSettings.aliases);
+		assert.equal(normalizeSettings(null).delayMs, 100);
+	});
+
+	it('keeps a replacement delay of zero and ignores a negative delay', () => {
+		assert.equal(defaultSettings.delayMs, 100);
+		assert.equal(settingsFromStored({ [settingKeys.delay]: 0 }).delayMs, 0);
+		assert.equal(settingsFromStored({ [settingKeys.delay]: 250 }).delayMs, 250);
+		assert.equal(settingsFromStored({ [settingKeys.delay]: -5 }).delayMs, 100);
+		assert.equal(normalizeSettings({ aliases: defaultSettings.aliases, delayMs: 0 }).delayMs, 0);
 	});
 
 	it('uses the dollar rule for every alias in the $ list', () => {
