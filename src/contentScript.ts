@@ -1,7 +1,7 @@
 import { isolateHistory } from '@codemirror/commands';
 import { EditorSelection, Prec, Transaction } from '@codemirror/state';
 import { EditorView, keymap, ViewPlugin, ViewUpdate } from '@codemirror/view';
-import { canEvaluateInsertion, editorCommands, evaluate, normalizeSettings, TextReplacement } from './rules';
+import { canEvaluateInsertion, editorCommands, evaluateOpener, evaluateTyped, normalizeSettings, TextReplacement } from './rules';
 
 interface CodeMirrorWrapper {
 	cm6?: unknown;
@@ -224,16 +224,27 @@ export default (context: ContentScriptContext) => {
 
 					let from = insertion.from;
 					let doc = update.state.doc.toString();
-					if (this.pending && !composing) {
+					const composeTail = !composing && changing[0].isUserEvent('input.type.compose');
+					// A candidate window is still one composition. The next real key,
+					// or a new composition, commits the previous character immediately.
+					if (this.pending && !composing && !composeTail) {
 						const pending = this.pending;
+						const inside = insertion.from > pending.from && insertion.from < pending.to;
 						if (this.flushNow(view)) {
+							if (inside) return;
+							from = shiftAfterReplacement(pending, from);
+							doc = view.state.doc.toString();
+						}
+					} else if (composing && this.pending && !this.waitingCompose) {
+						const pending = this.pending;
+						if (this.flush(view, true)) {
 							from = shiftAfterReplacement(pending, from);
 							doc = view.state.doc.toString();
 						}
 					}
 					if (this.shieldCovers({ from, text: insertion.text })) return;
 
-					const spec = evaluate(doc, from, insertion.text, settings.current);
+					const spec = evaluateTyped(doc, from, insertion.text, settings.current);
 					// Input methods commit the final character after compositionend.
 					// Replacing during the session lets that commit join the replacement,
 					// so one undo skips the character the user actually typed.
@@ -241,6 +252,13 @@ export default (context: ContentScriptContext) => {
 						this.pending = spec;
 						this.clearTimer();
 						this.armComposition(view);
+						return;
+					}
+					if (composeTail) {
+						this.waitingCompose = false;
+						this.pending = spec;
+						this.clearTimer();
+						if (spec) this.scheduleFlush(view);
 						return;
 					}
 					if (!spec) return;
@@ -251,15 +269,19 @@ export default (context: ContentScriptContext) => {
 				private armComposition(view: EditorView) {
 					if (this.waitingCompose) return;
 					this.waitingCompose = true;
+					let ended = false;
 					const finish = () => {
-						if (!this.waitingCompose) return;
+						if (!ended || !this.waitingCompose) return;
 						if (view.composing || view.compositionStarted) return;
 						this.waitingCompose = false;
-						view.contentDOM.removeEventListener('compositionend', finish);
-						this.scheduleFlush(view);
+						view.contentDOM.removeEventListener('compositionend', onEnd);
+						if (this.pending) this.scheduleFlush(view);
 					};
-					view.contentDOM.addEventListener('compositionend', finish);
-					setTimeout(finish, 0);
+					const onEnd = () => {
+						ended = true;
+						setTimeout(finish, 0);
+					};
+					view.contentDOM.addEventListener('compositionend', onEnd);
 				}
 
 				private clearTimer() {
@@ -282,15 +304,21 @@ export default (context: ContentScriptContext) => {
 					return this.flush(view);
 				}
 
-				private flush(view: EditorView): boolean {
-					if (view.composing || view.compositionStarted) {
+				private flush(view: EditorView, force = false): boolean {
+					if (!force && (view.composing || view.compositionStarted)) {
 						this.armComposition(view);
 						return false;
 					}
-					const spec = this.pending;
+					const spec = this.resolvePending(view);
 					this.pending = null;
 					if (!spec) return false;
 					return this.apply(view, spec);
+				}
+
+				private resolvePending(view: EditorView): TextReplacement | null {
+					const spec = this.pending;
+					if (!spec?.opener || spec.openerFrom == null || !spec.closer) return spec;
+					return evaluateOpener(view.state.doc.toString(), spec.openerFrom, spec.opener, spec.closer, settings.current);
 				}
 
 				private shieldCovers(insertion: { from: number; text: string }): boolean {
@@ -360,12 +388,15 @@ export default (context: ContentScriptContext) => {
 						this.top = true;
 						this.shield = null;
 						const main = view.state.selection.main;
+						const insidePair = spec.cursor != null && main.head > spec.from && main.head < spec.to;
 						view.dispatch({
 							changes: { from: spec.from, to: spec.to, insert: spec.insert },
-							selection: EditorSelection.single(
-								shiftAfterReplacement(spec, main.anchor),
-								shiftAfterReplacement(spec, main.head),
-							),
+							selection: insidePair
+								? EditorSelection.cursor(spec.from + spec.cursor)
+								: EditorSelection.single(
+									shiftAfterReplacement(spec, main.anchor),
+									shiftAfterReplacement(spec, main.head),
+								),
 							annotations: aliasAnnotations(),
 						});
 					} catch (error) {
@@ -460,7 +491,7 @@ function singleTypedCharacter(tr: Transaction): { from: number; text: string } |
 		from = fromB;
 		text = inserted.toString();
 	});
-	if (count !== 1 || !canEvaluateInsertion(text)) return null;
+	if (count !== 1 || (!canEvaluateInsertion(text) && text.length !== 2)) return null;
 	return { from, text };
 }
 

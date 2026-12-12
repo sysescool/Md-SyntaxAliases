@@ -11,6 +11,11 @@ export interface TextReplacement {
 	to: number;
 	insert: string;
 	original: string;
+	/** Cursor offset inside `insert`. Present when an auto-closed bracket stays around the caret. */
+	cursor?: number;
+	openerFrom?: number;
+	opener?: string;
+	closer?: string;
 }
 
 export const editorCommands = {
@@ -127,6 +132,61 @@ export function normalizeSettings(value: unknown): AliasSettings {
 
 export function canEvaluateInsertion(inserted: string): boolean {
 	return codePointLength(inserted) === 1 || inserted === ELLIPSIS;
+}
+
+// Same pairing table CodeMirror uses, plus the fullwidth brackets Joplin adds.
+// A character missing from the table closes as the next code point, so （ closes as ）.
+const definedClosing = '()[]{}<>«»»«［］｛｝';
+const autoPairMiddleLimit = 80;
+
+export function autoClosing(open: string): string {
+	if (open.length !== 1) return '';
+	const code = open.charCodeAt(0);
+	for (let index = 0; index < definedClosing.length; index += 2) {
+		if (definedClosing.charCodeAt(index) === code) return definedClosing.charAt(index + 1);
+	}
+	return String.fromCharCode(code < 128 ? code : code + 1);
+}
+
+export function evaluateTyped(doc: string, from: number, inserted: string, settings: AliasSettings): TextReplacement | null {
+	if (canEvaluateInsertion(inserted)) return evaluate(doc, from, inserted, settings);
+	if (inserted.length !== 2 || autoClosing(inserted[0]) !== inserted[1]) return null;
+	return evaluateOpener(doc, from, inserted[0], inserted[1], settings);
+}
+
+export function evaluateOpener(
+	doc: string,
+	openerFrom: number,
+	open: string,
+	close: string,
+	settings: AliasSettings,
+): TextReplacement | null {
+	if (doc.slice(openerFrom, openerFrom + open.length) !== open) return null;
+	const spec = evaluate(doc, openerFrom, open, settings);
+	if (!spec) return null;
+	const folded = foldCloser(doc, spec, close, settings);
+	return { ...folded, openerFrom, opener: open, closer: close };
+}
+
+function foldCloser(doc: string, spec: TextReplacement, close: string, settings: AliasSettings): TextReplacement {
+	const untouched = { ...spec, cursor: spec.insert.length };
+	const limit = Math.min(doc.length, spec.to + autoPairMiddleLimit);
+	const closeAt = doc.indexOf(close, spec.to);
+	if (closeAt < 0 || closeAt + close.length > limit) return untouched;
+	const middle = doc.slice(spec.to, closeAt);
+	if (middle.includes('\n') || middle.includes('\r')) return untouched;
+
+	const nextDoc = doc.slice(0, spec.from) + spec.insert + middle + doc.slice(closeAt);
+	const closePos = spec.from + spec.insert.length + middle.length;
+	const closeSpec = evaluate(nextDoc, closePos, close, settings);
+	if (!closeSpec || closeSpec.from !== closePos || closeSpec.to !== closePos + close.length) return untouched;
+	return {
+		from: spec.from,
+		to: closeAt + close.length,
+		insert: spec.insert + middle + closeSpec.insert,
+		original: doc.slice(spec.from, closeAt + close.length),
+		cursor: spec.insert.length + middle.length,
+	};
 }
 
 export function evaluate(

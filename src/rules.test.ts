@@ -6,6 +6,8 @@ import {
 	AliasSettings,
 	defaultSettings,
 	evaluate,
+	evaluateOpener,
+	evaluateTyped,
 	formatAliasList,
 	normalizeSettings,
 	parseAliasList,
@@ -120,6 +122,31 @@ describe('tables, links, and images', () => {
 		expectKeep('【注释', '】');
 		expectKeep('他说', '（');
 		expectKeep(`【${'字'.repeat(201)}】`, '（');
+	});
+
+	it('keeps the link when Joplin auto-closes the fullwidth parenthesis', () => {
+		const spec = evaluateTyped('【文字】（）', '【文字】'.length, '（）', defaultSettings);
+		assert.ok(spec);
+		assert.equal(spec.insert, '[文字]()');
+		assert.equal(spec.cursor, '[文字]('.length);
+		assert.equal(spec.original, '【文字】（）');
+
+		const quoted = withAliases({
+			'[': ['「'],
+			']': ['」'],
+			'(': ['（'],
+			')': ['）'],
+		});
+		const paired = evaluateTyped('「标题」（）', '「标题」'.length, '（）', quoted);
+		assert.ok(paired);
+		assert.equal(paired.insert, '[标题]()');
+		assert.equal(paired.cursor, '[标题]('.length);
+		assert.equal(evaluateTyped('他说（）', '他说'.length, '（）', defaultSettings), null);
+
+		const typed = evaluateOpener('【文字】（ab）', '【文字】'.length, '（', '）', defaultSettings);
+		assert.ok(typed);
+		assert.equal(typed.insert, '[文字](ab)');
+		assert.equal(typed.cursor, '[文字](ab'.length);
 	});
 
 	it('converts a closing parenthesis inside a link destination', () => {
