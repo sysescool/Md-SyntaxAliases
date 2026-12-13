@@ -1,8 +1,8 @@
 {
-	"_comment": "Translate the interface by editing this file only. Copy en_GB.json and name the copy with the language id shown in Joplin under Tools → Options → General, using an underscore, for example ja_JP.json. Translate the values. Do not change the keys. Keys starting with _ are ignored. A missing or empty value shows this English text. menu.title and command.editAliases also appear inside the longer help sentences; update those sentences when you rename them.",
+	"_comment": "Translate the interface by editing this file only. Copy en_GB.json and name the copy with the language id shown in Joplin under Tools → Options → General, using an underscore, for example ja_JP.json. Translate the values. Do not change the keys. Keys starting with _ are ignored. A missing or empty value shows this English text. menu.title, command.editAliases, and command.revert also appear inside the longer help sentences; update those sentences when you rename them.",
 	"menu.title": "Md Syntax Aliases",
 	"command.editAliases": "Edit symbol aliases",
-	"command.revert": "Undo syntax alias",
+	"command.revert": "Undo last replacement",
 	"dialog.applyProfile": "Fill from selected profile",
 	"dialog.save": "Save",
 	"dialog.cancel": "Cancel",

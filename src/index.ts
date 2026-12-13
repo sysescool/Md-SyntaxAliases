@@ -12,6 +12,7 @@ import {
 } from './markdownFeatures';
 import { languageProfile, languageProfiles } from './profileRegistry';
 import { AliasSettings, aliasesFromProfile, defaultSettings, editorCommands, formatAliasList, settingsFromStored } from './rules';
+import { commands, toolsMenuItems } from './appMenu';
 import { aliasSettingKey, settingKeys, symbolDescription, symbolTitle, syntaxSymbols } from './symbols';
 
 const sectionName = 'mdSyntaxAliases';
@@ -43,23 +44,14 @@ joplin.plugins.register({
 			await joplin.views.dialogs.setFitToContent(dialog, false);
 			await joplin.views.dialogs.setButtons(dialog, dialogButtons());
 			await joplin.commands.register({
-				name: 'mdSyntaxAliases.openEditor',
+				name: commands.openEditor,
 				label: t('command.editAliases'),
 				execute: async () => {
 					await openAliasDialog(dialog);
 				},
 			});
-			await joplin.views.menus.create(
-				'mdSyntaxAliases.menu',
-				t('menu.title'),
-				[{
-					commandName: 'mdSyntaxAliases.openEditor',
-					label: t('command.editAliases'),
-				}],
-				MenuItemLocation.Tools,
-			);
 			await joplin.commands.register({
-				name: 'mdSyntaxAliases.revert',
+				name: commands.revert,
 				label: t('command.revert'),
 				execute: async () => {
 					try {
@@ -72,6 +64,12 @@ joplin.plugins.register({
 					}
 				},
 			});
+			await joplin.views.menus.create(
+				'mdSyntaxAliases.menu',
+				t('menu.title'),
+				toolsMenuItems(),
+				MenuItemLocation.Tools,
+			);
 		} catch (error) {
 			console.warn('Md Syntax Aliases: could not add the symbol table menu', error);
 		}

@@ -1,8 +1,8 @@
 {
-	"_comment": "只改这个文件就能改简体中文界面，不用改代码。键要和 en_GB.json 一致。以 _ 开头的键会被忽略。某个键空着或没写时，界面显示英文。menu.title 和 command.editAliases 也会出现在说明句子里，改名时请把那些句子一起改。",
+	"_comment": "只改这个文件就能改简体中文界面，不用改代码。键要和 en_GB.json 一致。以 _ 开头的键会被忽略。某个键空着或没写时，界面显示英文。menu.title、command.editAliases 和 command.revert 也会出现在说明句子里，改名时请把那些句子一起改。",
 	"menu.title": "Md 符号别名",
 	"command.editAliases": "编辑符号别名",
-	"command.revert": "撤销语法别名",
+	"command.revert": "撤销上次替换",
 	"dialog.applyProfile": "填入所选默认档",
 	"dialog.save": "保存",
 	"dialog.cancel": "取消",

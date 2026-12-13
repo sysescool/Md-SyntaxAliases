@@ -20,4 +20,4 @@ Each replacement is its own step in the edit history. Windows and Linux use Ctrl
 - Ctrl+Z again continues back through the ordinary edit history.
 - If more characters were typed after the conversion, Ctrl+Z undoes those characters first. Ctrl+Alt+Z reverts only the latest replacement. If that stretch of text has already been edited, nothing happens.
 
-**Undo syntax alias** can also be run from the command palette.
+**Undo last replacement** is in the menu **Tools → Md Syntax Aliases** and in the command palette. The default shortcut is Ctrl+Alt+Z on Windows and Linux, and Cmd+Option+Z on macOS. Change it under **Tools → Options → Keyboard Shortcuts**.

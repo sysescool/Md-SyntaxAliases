@@ -463,12 +463,6 @@ export default (context: ContentScriptContext) => {
 						return true;
 					},
 				})),
-				Prec.high(keymap.of([{
-					key: 'Mod-Alt-z',
-					run(view) {
-						return view.plugin(aliasPlugin)?.revert(view) ?? false;
-					},
-				}])),
 			]);
 
 			codeMirrorWrapper.registerCommand(editorCommands.setSettings, (value: unknown) => {
@@ -482,6 +476,7 @@ export default (context: ContentScriptContext) => {
 					return false;
 				},
 			}));
+			// 快捷键登记在 Joplin 菜单上，用户可以在「键盘快捷键」里改。不要在这里再绑一次。
 			codeMirrorWrapper.registerCommand(editorCommands.revert, () => {
 				return codeMirrorWrapper.editor.plugin(aliasPlugin)?.revert() ?? false;
 			});
