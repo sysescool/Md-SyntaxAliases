@@ -35,6 +35,17 @@ export default (context: ContentScriptContext) => {
 			const settings = {
 				current: normalizeSettings(await context.postMessage('getSettings')),
 			};
+			let fetchedAt = Date.now();
+			const pullSettings = () => {
+				const now = Date.now();
+				if (now - fetchedAt < 1000) return;
+				fetchedAt = now;
+				void context.postMessage('getSettings').then(value => {
+					settings.current = normalizeSettings(value);
+				}).catch(() => {
+					fetchedAt = 0;
+				});
+			};
 
 			const aliasPlugin = ViewPlugin.fromClass(class {
 				last: LastAlias | null = null;
@@ -214,6 +225,7 @@ export default (context: ContentScriptContext) => {
 				}
 
 				private consider(update: ViewUpdate) {
+					pullSettings();
 					if (!update.docChanged) return;
 					const changing = update.transactions.filter(tr => tr.docChanged);
 					if (changing.length !== 1) return;
@@ -461,7 +473,15 @@ export default (context: ContentScriptContext) => {
 
 			codeMirrorWrapper.registerCommand(editorCommands.setSettings, (value: unknown) => {
 				settings.current = normalizeSettings(value);
+				fetchedAt = Date.now();
 			});
+			codeMirrorWrapper.addExtension(EditorView.domEventHandlers({
+				focus() {
+					fetchedAt = 0;
+					pullSettings();
+					return false;
+				},
+			}));
 			codeMirrorWrapper.registerCommand(editorCommands.revert, () => {
 				return codeMirrorWrapper.editor.plugin(aliasPlugin)?.revert() ?? false;
 			});

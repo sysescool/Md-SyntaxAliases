@@ -20,7 +20,20 @@ An entry that is the same character as the symbol is ignored. Writing another `$
 
 When the same character is entered on two rows, the higher row in the table wins.
 
-Clearing a row stops replacement for that symbol. The other rows keep working.
+Clearing a row stops replacement for that symbol. The other rows keep working. A row that cannot be edited cannot be cleared. Its aliases stay, and they are used again after one of its extensions is turned on.
+
+## Extended syntax
+
+The switches under **Tools → Options → Markdown** decide which of these replacements run. Which symbol follows which switch is in [Syntax symbols](syntax.md).
+
+A symbol that base syntax also uses can always be edited. The extended pattern waits until its switch is on. For example, strikethrough and tilde fences for `~` always run, and subscript waits for **Enable ~sub~ syntax**. A Setext heading for `=` always runs, and highlight waits for **Enable ==mark== syntax**. A bullet at the start of a line for `+` always runs, and `++insert++` waits for **Enable ++insert++ syntax**. Once a colon alias is set, table alignment and a colon after `]` are replaced. Definition lists and emoji still wait for their own switches.
+
+A symbol that occurs only in extended syntax cannot be edited when every related switch is off. The row then shows "None of the following extensions is enabled: …". Turning any one of them on makes the row editable. Replacement still runs only for the extensions that are on.
+
+- `^` follows footnotes, ^sup^ syntax, and the multimarkdown table extension. With only footnotes on, `[＾1]` and `＾[注]` become footnotes, while `X＾2＾` and `x……2……` stay as they are. With only superscript on, it is the other way around.
+- `$`, `{`, and `}` follow math expressions and the table of contents extension.
+
+After you change a Markdown option, the next characters you type in the editor follow the new switches.
 
 ## Switching the default profile
 
@@ -32,6 +45,6 @@ To mix another language into the Chinese defaults, switch to Simplified Chinese 
 
 ## Former switches
 
-The grouped switches and the extra-mapping field have been removed. Every rule is on. To stop one symbol, clear that row.
+The grouped switches and the extra-mapping field have been removed. To stop one symbol that can always be edited, clear that row. A symbol used only by extended syntax follows Joplin's Markdown switches.
 
 An old extra mapping written as "original character, space, new character" is now the original character entered on the target symbol's row. For example, `※ *` is now `＊, ※` on the `*` row.

@@ -43,6 +43,20 @@ const extended = normalizeSettings({
 	},
 });
 
+const scriptsOn = normalizeSettings({ features: { sub: true, sup: true } });
+const insertOn = normalizeSettings({ features: { insert: true } });
+const emojiOn = normalizeSettings({ aliases: extended.aliases, features: { emoji: true } });
+const deflistOn = normalizeSettings({ aliases: extended.aliases, features: { deflist: true } });
+const supOnly = normalizeSettings({ features: { footnote: false, sup: true, multitable: false } });
+const spanOnly = normalizeSettings({ features: { footnote: false, sup: false, multitable: true } });
+const caretOff = normalizeSettings({ features: { footnote: false, sup: false, multitable: false } });
+const tocOnly = normalizeSettings({
+	aliases: { ...defaultSettings.aliases, '{': ['｛'], '}': ['｝'] },
+	features: { katex: false, toc: true },
+});
+const mathOff = normalizeSettings({ features: { katex: false, toc: false } });
+const markOff = normalizeSettings({ features: { mark: false } });
+
 describe('CommonMark', () => {
 	it('types ATX headings 1 through 6', () => {
 		expectTyped('＃ 标题', '# 标题');
@@ -56,6 +70,8 @@ describe('CommonMark', () => {
 	it('types setext headings', () => {
 		expectTyped('标题\n＝＝＝', '标题\n===');
 		expectTyped('标题\n－－－', '标题\n---');
+		expectTyped('标题\n＝＝＝', '标题\n===', markOff);
+		expectTyped('文字＝＝高亮＝＝', '文字＝＝高亮＝＝', markOff);
 	});
 
 	it('types emphasis and strong emphasis', () => {
@@ -189,6 +205,13 @@ describe('Joplin extras', () => {
 		expectTyped('￥￥\nf(x) = x\n￥￥', '$$\nf(x) = x\n$$');
 	});
 
+	it('types ${toc} from the table-of-contents extension without turning math on', () => {
+		expectTyped('￥｛toc｝', '${toc}', tocOnly);
+		expectTyped('￥x￥', '￥x￥', tocOnly);
+		expectTyped('￥x￥', '￥x￥', mathOff);
+		expectTyped('￥｛toc｝', '￥｛toc｝', mathOff);
+	});
+
 	it('types a chemical formula inside math', () => {
 		expectTyped('￥\\ce{H2O}￥', '$\\ce{H2O}$');
 		expectTyped('￥＼ce｛H2O｝￥', '$\\ce{H2O}$', extended);
@@ -219,18 +242,47 @@ describe('Joplin Markdown plugins', () => {
 		expectTyped('＝＝高亮＝＝', '==高亮==');
 	});
 
-	it('types inserted text', () => {
-		expectTyped('＋＋inserted＋＋', '++inserted++');
+	it('types inserted text only when ++insert++ is on', () => {
+		expectTyped('＋ Milk', '+ Milk');
+		expectTyped('＋＋inserted＋＋', '++inserted＋＋');
+		expectTyped('＋＋inserted＋＋', '++inserted++', insertOn);
 	});
 
 	it('types strikethrough', () => {
 		expectTyped('～～删除～～', '~~删除~~');
 	});
 
-	it('types subscript and superscript', () => {
-		expectTyped('H～2～O', 'H~2~O');
-		expectTyped('X＾2＾', 'X^2^');
-		expectTyped('x……2……', 'x^2^');
+	it('types subscript and superscript only when those extensions are on', () => {
+		expectTyped('H～2～O', 'H～2～O');
+		expectTyped('X＾2＾', 'X＾2＾');
+		expectTyped('x……2……', 'x……2……');
+		expectTyped('H～2～O', 'H~2~O', scriptsOn);
+		expectTyped('X＾2＾', 'X^2^', scriptsOn);
+		expectTyped('x……2……', 'x^2^', scriptsOn);
+	});
+
+	it('types footnotes without turning superscript on', () => {
+		expectTyped('这里有个脚注[＾1]', '这里有个脚注[^1]');
+		expectTyped('【＾1】', '[^1]');
+		expectTyped('行内注。＾[写在句子里]', '行内注。^[写在句子里]');
+		expectTyped('行内注。＾【写在句子里】', '行内注。^[写在句子里]');
+		expectTyped('【＾1】： 脚注', '[^1]: 脚注', extended);
+		expectTyped('X＾2＾', 'X＾2＾');
+	});
+
+	it('types superscript without turning footnotes on', () => {
+		expectTyped('X＾2＾', 'X^2^', supOnly);
+		expectTyped('x……2……', 'x^2^', supOnly);
+		expectTyped('[＾1]', '[＾1]', supOnly);
+		expectTyped('＾[注]', '＾[注]', supOnly);
+	});
+
+	it('types a rowspan marker only when the multimarkdown table extension is on', () => {
+		expectTyped('＾＾', '^^', spanOnly);
+		expectTyped('[＾1]', '[＾1]', spanOnly);
+		expectTyped('X＾2＾', 'X＾2＾', spanOnly);
+		expectTyped('＾＾', '＾＾', caretOff);
+		expectTyped('[＾1]', '[＾1]', caretOff);
 	});
 
 	it('types footnote references, definitions, and inline footnotes', () => {
@@ -246,17 +298,19 @@ describe('Joplin Markdown plugins', () => {
 		expectTyped('[[_toc_]]', '[[_toc_]]');
 	});
 
-	it('types a definition list', () => {
-		expectTyped('Term 1\n： Definition 1', 'Term 1\n: Definition 1', extended);
+	it('types a definition list when deflist is on', () => {
+		expectTyped('Term 1\n： Definition 1', 'Term 1\n： Definition 1', extended);
+		expectTyped('Term 1\n： Definition 1', 'Term 1\n: Definition 1', deflistOn);
 	});
 
 	it('types an abbreviation definition', () => {
 		expectTyped('＊[HTML]： Hyper Text Markup Language', '*[HTML]: Hyper Text Markup Language', extended);
 	});
 
-	it('types emoji shortcodes', () => {
-		expectTyped('：smile：', ':smile:', extended);
-		expectTyped('好：smile：啊', '好:smile:啊', extended);
+	it('types emoji shortcodes when markdown emoji is on', () => {
+		expectTyped('：smile：', '：smile：', extended);
+		expectTyped('：smile：', ':smile:', emojiOn);
+		expectTyped('好：smile：啊', '好:smile:啊', emojiOn);
 	});
 
 	it('types a MultiMarkdown pipe table', () => {

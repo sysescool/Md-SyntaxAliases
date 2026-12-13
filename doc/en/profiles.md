@@ -27,7 +27,7 @@ This folder is symbol aliases. Translations for the menu and dialogs live in [sr
 - `name`: the name shown in the dropdown.
 - `aliases`: keys are syntax symbols, values are the aliases this language suggests. A symbol that is omitted is an empty list.
 
-Each alias is one character. The only exception is `……` for superscript, written under `^`. Do not put a symbol into its own list. If the same spelling appears under two symbols, the symbol higher in the table wins. That order is defined in [src/symbols.ts](../../src/symbols.ts).
+Each alias is one character. The only exception is `……` for superscript, written under `^`. It becomes `^` only while **Enable ^sup^ syntax** is on. Do not put a symbol into its own list. If the same spelling appears under two symbols, the symbol higher in the table wins. That order is defined in [src/symbols.ts](../../src/symbols.ts).
 
 An empty array means this language suggests no alias for that symbol. The user can still fill one in.
 

@@ -2,6 +2,14 @@ import joplin from 'api';
 import { ContentScriptType, MenuItemLocation, SettingItem, SettingItemType } from 'api/types';
 import { renderAliasDialog } from './aliasDialog';
 import { activateLocale, loadBundledCatalogs, t } from './i18n';
+import {
+	enablingFeatures,
+	featuresFromGlobalValues,
+	symbolInputsEnabled,
+	MarkdownFeatureId,
+	markdownFeatureIds,
+	markdownFeatureSettingKeys,
+} from './markdownFeatures';
 import { languageProfile, languageProfiles } from './profileRegistry';
 import { AliasSettings, aliasesFromProfile, defaultSettings, editorCommands, formatAliasList, settingsFromStored } from './rules';
 import { aliasSettingKey, settingKeys, symbolDescription, symbolTitle, syntaxSymbols } from './symbols';
@@ -152,16 +160,21 @@ async function openAliasDialog(dialog: string): Promise<void> {
 				settingKeys.profile,
 				...syntaxSymbols.map(spec => aliasSettingKey(spec.id)),
 			]);
+			const features = await readMarkdownFeatures();
 			const profileId = typeof stored[settingKeys.profile] === 'string' ? stored[settingKeys.profile] : 'zh-CN';
 			const aliases: Record<string, string> = {};
+			const disabledHints: Record<string, string> = {};
 			for (const spec of syntaxSymbols) {
 				const raw = stored[aliasSettingKey(spec.id)];
 				aliases[spec.id] = typeof raw === 'string' ? raw : '';
+				const keys = enablingFeatures(spec.symbol);
+				if (keys && !keys.some(key => features[key])) disabledHints[spec.id] = extensionDisabledMessage(keys);
 			}
 			await joplin.views.dialogs.setHtml(dialog, renderAliasDialog({
 				profileId,
 				profiles: languageProfiles.map(profile => ({ id: profile.id, name: profile.name })),
 				aliases,
+				disabledHints,
 			}));
 			const result = await joplin.views.dialogs.open(dialog);
 			const form = result.formData && result.formData.aliases ? result.formData.aliases as Record<string, unknown> : {};
@@ -173,9 +186,13 @@ async function openAliasDialog(dialog: string): Promise<void> {
 			}
 			if (result.id !== 'ok') return;
 			if (typeof form.profile === 'string') await joplin.settings.setValue(settingKeys.profile, form.profile);
+			const enabledNow = await readMarkdownFeatures();
 			for (const spec of syntaxSymbols) {
+				if (!symbolInputsEnabled(spec.symbol, enabledNow)) continue;
+				if (!Object.prototype.hasOwnProperty.call(form, spec.id)) continue;
 				const raw = form[spec.id];
-				await joplin.settings.setValue(aliasSettingKey(spec.id), typeof raw === 'string' ? raw : '');
+				if (typeof raw !== 'string') continue;
+				await joplin.settings.setValue(aliasSettingKey(spec.id), raw);
 			}
 			await pushSettings();
 			return;
@@ -196,11 +213,45 @@ async function applySelectedProfile(): Promise<void> {
 }
 
 async function readSettings(): Promise<AliasSettings> {
-	const values = await joplin.settings.values([
-		settingKeys.delay,
-		...syntaxSymbols.map(spec => aliasSettingKey(spec.id)),
+	const [values, features] = await Promise.all([
+		joplin.settings.values([
+			settingKeys.delay,
+			...syntaxSymbols.map(spec => aliasSettingKey(spec.id)),
+		]),
+		readMarkdownFeatures(),
 	]);
-	return settingsFromStored(values);
+	return settingsFromStored(values, features);
+}
+
+async function readMarkdownFeatures() {
+	try {
+		const values = await joplin.settings.globalValues(markdownFeatureIds.map(id => markdownFeatureSettingKeys[id]));
+		return featuresFromGlobalValues(values);
+	} catch (error) {
+		console.warn('Md Syntax Aliases: could not read Markdown extension settings', error);
+		return featuresFromGlobalValues([]);
+	}
+}
+
+function extensionDisabledMessage(keys: readonly MarkdownFeatureId[]): string {
+	const names = keys.map(extensionName).join(', ');
+	return t('dialog.extensionDisabled').replace('{names}', names);
+}
+
+function extensionName(id: MarkdownFeatureId): string {
+	switch (id) {
+		case 'katex': return t('extension.katex');
+		case 'mark': return t('extension.mark');
+		case 'footnote': return t('extension.footnote');
+		case 'toc': return t('extension.toc');
+		case 'sub': return t('extension.sub');
+		case 'sup': return t('extension.sup');
+		case 'deflist': return t('extension.deflist');
+		case 'emoji': return t('extension.emoji');
+		case 'insert': return t('extension.insert');
+		case 'multitable': return t('extension.multitable');
+		default: return id;
+	}
 }
 
 async function pushSettings(): Promise<void> {

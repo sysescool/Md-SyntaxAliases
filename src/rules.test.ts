@@ -1,6 +1,7 @@
 import * as assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { renderAliasDialog } from './aliasDialog';
+import { defaultMarkdownFeatures, symbolInputsEnabled } from './markdownFeatures';
 import { languageProfiles } from './profileRegistry';
 import {
 	AliasSettings,
@@ -60,6 +61,16 @@ function withAliases(overrides: Record<string, string[]>, base: AliasSettings = 
 			...base.aliases,
 			...overrides,
 		},
+		delayMs: base.delayMs,
+		features: base.features,
+	});
+}
+
+function withFeatures(features: Partial<AliasSettings['features']>, base: AliasSettings = defaultSettings): AliasSettings {
+	return normalizeSettings({
+		aliases: base.aliases,
+		delayMs: base.delayMs,
+		features: { ...base.features, ...features },
 	});
 }
 
@@ -207,24 +218,32 @@ describe('math, code dots, and extended syntax', () => {
 		expectKeep('```\ncode', '\u00B7');
 	});
 
-	it('converts highlight, insert, subscript, and superscript', () => {
+	it('converts highlight and a line of plus signs by default', () => {
 		expectReplace('', '＝', '=');
 		expectReplace('=', '＝', '=');
 		expectReplace('', '＋', '+');
 		expectReplace('+', '＋', '+');
-		expectReplace('～sub', '～', '~sub~', 4);
-		expectReplace('~n-1', '～', '~n-1~', 4);
-		expectKeep('～你好', '～');
-		expectKeep('~~strike', '～');
-		expectReplace('~~strike～', '～', '~~', 1);
-		expectReplace('E', '＾', '^');
-		expectKeep('x', dots);
-		expectKeep('他说', dots);
-		expectReplace(`x${dots}2`, dots, '^2^', dots.length + 1);
-		expectReplace(`x${dots}2\u2026`, '\u2026', '^2^', dots.length + 2);
-		expectKeep(`他说${dots}然后`, dots);
+		expectKeep('文字', '＋');
+		expectKeep('E', '＾');
 		expectKeep('`x', '＝');
 		expectKeep('```\n', '＋');
+	});
+
+	it('converts subscript, superscript, and insert when those extensions are on', () => {
+		const on = withFeatures({ sub: true, sup: true, insert: true });
+		expectReplace('～sub', '～', '~sub~', 4, on);
+		expectReplace('~n-1', '～', '~n-1~', 4, on);
+		expectKeep('～你好', '～', on);
+		expectKeep('~~strike', '～', on);
+		expectReplace('~~strike～', '～', '~~', 1);
+		expectReplace('[', '＾', '^');
+		expectReplace('X＾2', '＾', '^2^', 2, on);
+		expectKeep('x', dots, on);
+		expectKeep('他说', dots, on);
+		expectReplace(`x${dots}2`, dots, '^2^', dots.length + 1, on);
+		expectReplace(`x${dots}2\u2026`, '\u2026', '^2^', dots.length + 2, on);
+		expectKeep(`他说${dots}然后`, dots, on);
+		expectReplace('文字', '＋', '+', 0, on);
 	});
 });
 
@@ -255,23 +274,28 @@ describe('typed sequences for the added syntax', () => {
 		assert.equal(typeText('\u30FB\u30FB\u30FB'), '```');
 	});
 
-	it('types highlight, insert, subscript, and superscript', () => {
+	it('types highlight by default, and insert, subscript, and superscript when enabled', () => {
 		assert.equal(typeText('＝＝mark＝＝'), '==mark==');
 		assert.equal(typeText('＝＝高亮＝＝'), '==高亮==');
-		assert.equal(typeText('＋＋insert＋＋'), '++insert++');
-		assert.equal(typeText('～sub～'), '~sub~');
-		assert.equal(typeText('～n-1～'), '~n-1~');
-		assert.equal(typeText('～(n+1)～'), '~(n+1)~');
-		assert.equal(typeText('～你好～'), '～你好～');
-		assert.equal(typeText('～a b～'), '～a b～');
+		assert.equal(typeText('＋＋insert＋＋'), '++insert＋＋');
+		assert.equal(typeText('～sub～'), '～sub～');
 		assert.equal(typeText('～～strike～～'), '~~strike~~');
-		assert.equal(typeText('＾2＾'), '^2^');
-		assert.equal(typeText('x……2……'), 'x^2^');
-		assert.equal(typeText('x……(n+1)……'), 'x^(n+1)^');
-		assert.equal(typeText('x……2……', defaultSettings, false), 'x^2^');
-		assert.equal(typeText('……'), '……');
-		assert.equal(typeText('x…………'), 'x…………');
-		assert.equal(typeText('他说……然后……'), '他说……然后……');
+		assert.equal(typeText('＾2＾'), '＾2＾');
+		assert.equal(typeText('x……2……'), 'x……2……');
+		const on = withFeatures({ sub: true, sup: true, insert: true });
+		assert.equal(typeText('＋＋insert＋＋', on), '++insert++');
+		assert.equal(typeText('～sub～', on), '~sub~');
+		assert.equal(typeText('～n-1～', on), '~n-1~');
+		assert.equal(typeText('～(n+1)～', on), '~(n+1)~');
+		assert.equal(typeText('～你好～', on), '～你好～');
+		assert.equal(typeText('～a b～', on), '～a b～');
+		assert.equal(typeText('＾2＾', on), '^2^');
+		assert.equal(typeText('x……2……', on), 'x^2^');
+		assert.equal(typeText('x……(n+1)……', on), 'x^(n+1)^');
+		assert.equal(typeText('x……2……', on, false), 'x^2^');
+		assert.equal(typeText('……', on), '……');
+		assert.equal(typeText('x…………', on), 'x…………');
+		assert.equal(typeText('他说……然后……', on), '他说……然后……');
 	});
 });
 
@@ -405,6 +429,14 @@ describe('alias lists', () => {
 		expectReplace('done ', '※', '*', 0, settings);
 	});
 
+	it('enables an extended-only symbol when any of its extensions is on', () => {
+		assert.equal(symbolInputsEnabled('*', defaultMarkdownFeatures), true);
+		assert.equal(symbolInputsEnabled('^', defaultMarkdownFeatures), true);
+		assert.equal(symbolInputsEnabled('^', { ...defaultMarkdownFeatures, footnote: false }), false);
+		assert.equal(symbolInputsEnabled('^', { ...defaultMarkdownFeatures, footnote: false, sup: true }), true);
+		assert.equal(symbolInputsEnabled('$', { ...defaultMarkdownFeatures, katex: false, toc: false }), false);
+	});
+
 	it('renders one editable row for every syntax symbol', () => {
 		const html = renderAliasDialog({
 			profileId: 'zh-CN',
@@ -417,11 +449,25 @@ describe('alias lists', () => {
 		for (const spec of syntaxSymbols) assert.match(html, new RegExp(`name="${spec.id}"`));
 	});
 
+	it('disables an extended-only row and shows which extensions would enable it', () => {
+		const html = renderAliasDialog({
+			profileId: 'zh-CN',
+			profiles: [{ id: 'zh-CN', name: '中文（简体）' }],
+			aliases: { caret: '＾, ……' },
+			disabledHints: {
+				caret: '未开启以下扩展功能之一：脚注, ^sup^ 语法, MultiMarkdown 表格扩展',
+			},
+		});
+		assert.match(html, /name="caret"[^>]*disabled/);
+		assert.match(html, /未开启以下扩展功能之一：脚注, \^sup\^ 语法, MultiMarkdown 表格扩展/);
+		assert.doesNotMatch(html, /name="hash"[^>]*disabled/);
+	});
+
 	it('uses the tilde and link rules for added aliases', () => {
 		const tilde = withAliases({ '~': ['～', '〜'] });
 		expectKeep('5', '〜', tilde);
 		expectReplace('〜', '〜', '~~', 1, tilde);
-		expectReplace('〜sub', '〜', '~sub~', 4, tilde);
+		expectReplace('〜sub', '〜', '~sub~', 4, withFeatures({ sub: true }, tilde));
 
 		const link = withAliases({
 			'!': ['！', '¡'],

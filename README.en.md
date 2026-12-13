@@ -10,7 +10,7 @@ Only manual typing is handled, including text committed by an input method. Past
 
 A `》` at the start of a line becomes `>`. Typing `》引用` leaves `>引用` in the note. A book-title mark in the middle of a sentence stays as it is: `《三体》` is still `《三体》`.
 
-Open the symbol table from **Tools → Md Syntax Aliases → Edit symbol aliases**. Each row shows a syntax symbol on the left. On the right, enter aliases separated by commas. Under Options, **Markdown syntax aliases** only adjusts the replacement delay.
+Open the symbol table from **Tools → Md Syntax Aliases → Edit symbol aliases**. Each row shows a syntax symbol on the left. On the right, enter aliases separated by commas. Under Options, **Markdown syntax aliases** only adjusts the replacement delay. A symbol used only by extended syntax follows the switches under **Tools → Options → Markdown**. When every related switch is off, that row cannot be edited.
 
 ## Interface language
 

@@ -5,6 +5,7 @@ export interface AliasDialogValues {
 	profileId: string;
 	profiles: { id: string; name: string }[];
 	aliases: Record<string, string>;
+	disabledHints?: Record<string, string>;
 }
 
 export function renderAliasDialog(values: AliasDialogValues): string {
@@ -12,7 +13,7 @@ export function renderAliasDialog(values: AliasDialogValues): string {
 		const selected = profile.id === values.profileId ? ' selected' : '';
 		return `<option value="${escapeHtml(profile.id)}"${selected}>${escapeHtml(profile.name)}</option>`;
 	}).join('');
-	const rows = syntaxSymbols.map(spec => renderRow(spec, values.aliases[spec.id] ?? '')).join('');
+	const rows = syntaxSymbols.map(spec => renderRow(spec, values.aliases[spec.id] ?? '', values.disabledHints?.[spec.id] ?? '')).join('');
 	return `<form name="aliases">
 <style>
 	/* Joplin 对话框网页本身是 overflow:hidden，窗口变矮时内容会被裁掉。
@@ -41,11 +42,14 @@ export function renderAliasDialog(values: AliasDialogValues): string {
 	th.sym { width: 4.5em; font-family: ui-monospace, monospace; font-size: 20px; font-weight: 600; }
 	td.name { width: 6em; white-space: nowrap; }
 	input { width: 100%; box-sizing: border-box; font-size: 15px; padding: 6px 8px; }
+	input:disabled { opacity: 0.55; }
+	.hint { margin-top: 4px; font-size: 12px; line-height: 1.4; }
 </style>
 <p class="bar">
 	<label>${escapeHtml(t('profile.label'))} <select name="profile">${options}</select></label>
 </p>
 <p>${escapeHtml(t('dialog.intro'))}</p>
+<p>${escapeHtml(t('dialog.extensionHint'))}</p>
 <table>
 	<thead><tr><th class="sym">${escapeHtml(t('dialog.column.symbol'))}</th><th>${escapeHtml(t('dialog.column.name'))}</th><th>${escapeHtml(t('dialog.column.alias'))}</th></tr></thead>
 	<tbody>${rows}</tbody>
@@ -53,11 +57,14 @@ export function renderAliasDialog(values: AliasDialogValues): string {
 </form>`;
 }
 
-function renderRow(spec: SyntaxSymbol, aliases: string): string {
+function renderRow(spec: SyntaxSymbol, aliases: string, hint: string): string {
+	const disabled = hint ? ' disabled' : '';
+	const title = hint || symbolDescription(spec.id);
+	const note = hint ? `<div class="hint">${escapeHtml(hint)}</div>` : '';
 	return `<tr>
 		<th class="sym" scope="row">${escapeHtml(spec.symbol)}</th>
 		<td class="name">${escapeHtml(symbolTitle(spec.id))}</td>
-		<td><input name="${escapeHtml(spec.id)}" value="${escapeHtml(aliases)}" spellcheck="false" title="${escapeHtml(symbolDescription(spec.id))}"></td>
+		<td><input name="${escapeHtml(spec.id)}" value="${escapeHtml(aliases)}"${disabled} spellcheck="false" title="${escapeHtml(title)}">${note}</td>
 	</tr>`;
 }
 
