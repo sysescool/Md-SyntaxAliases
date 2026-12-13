@@ -1,15 +1,22 @@
 import joplin from 'api';
 import { ContentScriptType, MenuItemLocation, SettingItem, SettingItemType } from 'api/types';
 import { renderAliasDialog } from './aliasDialog';
+import { activateLocale, loadBundledCatalogs, t } from './i18n';
 import { languageProfile, languageProfiles } from './profileRegistry';
 import { AliasSettings, aliasesFromProfile, defaultSettings, editorCommands, formatAliasList, settingsFromStored } from './rules';
-import { aliasSettingKey, settingKeys, syntaxSymbols } from './symbols';
+import { aliasSettingKey, settingKeys, symbolDescription, symbolTitle, syntaxSymbols } from './symbols';
 
 const sectionName = 'mdSyntaxAliases';
 const contentScriptId = 'mdSyntaxAliases.cm6';
 
 joplin.plugins.register({
 	onStart: async function() {
+		try {
+			loadBundledCatalogs();
+		} catch (error) {
+			console.warn('Md Syntax Aliases: could not load translations', error);
+		}
+		await applyInterfaceLanguage();
 		await registerSettings();
 		await joplin.contentScripts.onMessage(contentScriptId, async (message: unknown) => {
 			if (message === 'getSettings') return readSettings();
@@ -26,30 +33,26 @@ joplin.plugins.register({
 		try {
 			const dialog = await joplin.views.dialogs.create('mdSyntaxAliases.aliasDialog');
 			await joplin.views.dialogs.setFitToContent(dialog, false);
-			await joplin.views.dialogs.setButtons(dialog, [
-				{ id: 'applyProfile', title: '填入所选默认档' },
-				{ id: 'ok', title: '保存' },
-				{ id: 'cancel', title: '取消' },
-			]);
+			await joplin.views.dialogs.setButtons(dialog, dialogButtons());
 			await joplin.commands.register({
 				name: 'mdSyntaxAliases.openEditor',
-				label: '编辑符号别名',
+				label: t('command.editAliases'),
 				execute: async () => {
 					await openAliasDialog(dialog);
 				},
 			});
 			await joplin.views.menus.create(
 				'mdSyntaxAliases.menu',
-				'Md 符号别名',
+				t('menu.title'),
 				[{
 					commandName: 'mdSyntaxAliases.openEditor',
-					label: '编辑符号别名',
+					label: t('command.editAliases'),
 				}],
 				MenuItemLocation.Tools,
 			);
 			await joplin.commands.register({
 				name: 'mdSyntaxAliases.revert',
-				label: '撤销语法别名',
+				label: t('command.revert'),
 				execute: async () => {
 					try {
 						await joplin.commands.execute('editor.execCommand', {
@@ -69,9 +72,9 @@ joplin.plugins.register({
 
 async function registerSettings(): Promise<void> {
 	await joplin.settings.registerSection(sectionName, {
-		label: 'Markdown 语法别名',
+		label: t('settings.section.label'),
 		iconName: 'fas fa-keyboard',
-		description: '符号别名请打开菜单「工具 → Md 符号别名 → 编辑符号别名」。',
+		description: t('settings.section.description'),
 	});
 
 	const profileOptions: Record<string, string> = {};
@@ -85,8 +88,8 @@ async function registerSettings(): Promise<void> {
 			value: defaultSettings.delayMs,
 			minimum: 0,
 			step: 10,
-			label: '替换延迟（毫秒）',
-			description: '字符先出现在屏幕上，等这么久再替换。如果这段时间里又输入了下一个字符，立刻替换上一个。',
+			label: t('settings.delay.label'),
+			description: t('settings.delay.description'),
 		},
 		[settingKeys.profile]: {
 			section: sectionName,
@@ -95,8 +98,8 @@ async function registerSettings(): Promise<void> {
 			isEnum: true,
 			value: 'zh-CN',
 			options: profileOptions,
-			label: '默认档语言',
-			description: '这里只选择语言。要让它盖掉下面的别名，打开菜单「工具 → Md 符号别名 → 编辑符号别名」，再点「填入所选默认档」。',
+			label: t('profile.label'),
+			description: t('profile.description'),
 		},
 	};
 
@@ -106,8 +109,8 @@ async function registerSettings(): Promise<void> {
 			public: false,
 			type: SettingItemType.String,
 			value: formatAliasList(defaultSettings.aliases[spec.symbol] ?? []),
-			label: `${spec.symbol}  ${spec.title}`,
-			description: spec.description,
+			label: `${spec.symbol}  ${symbolTitle(spec.id)}`,
+			description: symbolDescription(spec.id),
 		};
 	}
 
@@ -116,10 +119,34 @@ async function registerSettings(): Promise<void> {
 
 let editorOpen = false;
 
+function dialogButtons(): { id: string; title: string }[] {
+	return [
+		{ id: 'applyProfile', title: t('dialog.applyProfile') },
+		{ id: 'ok', title: t('dialog.save') },
+		{ id: 'cancel', title: t('dialog.cancel') },
+	];
+}
+
+let warnedAboutLocale = false;
+
+async function applyInterfaceLanguage(): Promise<void> {
+	try {
+		const values = await joplin.settings.globalValues(['locale']);
+		const locale = values[0];
+		if (typeof locale === 'string') activateLocale(locale);
+	} catch (error) {
+		if (warnedAboutLocale) return;
+		warnedAboutLocale = true;
+		console.warn('Md Syntax Aliases: could not read the language from Joplin settings', error);
+	}
+}
+
 async function openAliasDialog(dialog: string): Promise<void> {
 	if (editorOpen) return;
 	editorOpen = true;
 	try {
+		await applyInterfaceLanguage();
+		await joplin.views.dialogs.setButtons(dialog, dialogButtons());
 		while (true) {
 			const stored = await joplin.settings.values([
 				settingKeys.profile,

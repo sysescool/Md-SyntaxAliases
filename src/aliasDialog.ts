@@ -1,4 +1,5 @@
-import { syntaxSymbols, SyntaxSymbol } from './symbols';
+import { t } from './i18n';
+import { symbolDescription, symbolTitle, syntaxSymbols, SyntaxSymbol } from './symbols';
 
 export interface AliasDialogValues {
 	profileId: string;
@@ -42,11 +43,11 @@ export function renderAliasDialog(values: AliasDialogValues): string {
 	input { width: 100%; box-sizing: border-box; font-size: 15px; padding: 6px 8px; }
 </style>
 <p class="bar">
-	<label>默认档语言 <select name="profile">${options}</select></label>
+	<label>${escapeHtml(t('profile.label'))} <select name="profile">${options}</select></label>
 </p>
-<p>每一行左边是语法符号，右边用逗号填写你要替换成它的字符。例如公式可以写成 ¥, ￥, €, £。</p>
+<p>${escapeHtml(t('dialog.intro'))}</p>
 <table>
-	<thead><tr><th class="sym">符号</th><th>名称</th><th>别名</th></tr></thead>
+	<thead><tr><th class="sym">${escapeHtml(t('dialog.column.symbol'))}</th><th>${escapeHtml(t('dialog.column.name'))}</th><th>${escapeHtml(t('dialog.column.alias'))}</th></tr></thead>
 	<tbody>${rows}</tbody>
 </table>
 </form>`;
@@ -55,8 +56,8 @@ export function renderAliasDialog(values: AliasDialogValues): string {
 function renderRow(spec: SyntaxSymbol, aliases: string): string {
 	return `<tr>
 		<th class="sym" scope="row">${escapeHtml(spec.symbol)}</th>
-		<td class="name">${escapeHtml(spec.title)}</td>
-		<td><input name="${escapeHtml(spec.id)}" value="${escapeHtml(aliases)}" spellcheck="false" title="${escapeHtml(spec.description)}"></td>
+		<td class="name">${escapeHtml(symbolTitle(spec.id))}</td>
+		<td><input name="${escapeHtml(spec.id)}" value="${escapeHtml(aliases)}" spellcheck="false" title="${escapeHtml(symbolDescription(spec.id))}"></td>
 	</tr>`;
 }
 

@@ -2,6 +2,8 @@
 
 默认档放在 [profiles/](../profiles/)。每种语言一个 JSON 文件。仓库里目前只有简体中文，其他语言留给使用这种语言的人补充。
 
+这里是符号别名。菜单和对话框的译文在 [src/locales/](../src/locales/)。
+
 ## 文件
 
 [profiles/zh-CN.json](../profiles/zh-CN.json)：
