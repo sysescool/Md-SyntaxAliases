@@ -1,8 +1,10 @@
+**中文** | [English](../en/syntax.md)
+
 # 语法符号
 
 插件按 [Joplin Markdown](https://joplinapp.org/help/apps/markdown/) 里实际用到的分隔符来列设置。围栏的语言名（`mermaid`、`abc`）、目录占位里的 `toc`，以及任务列表里的 `x`，都是文字，不是这里的符号。
 
-符号表每一行的符号就是下表第一列。简体中文默认档见 [profiles/zh-CN.json](../profiles/zh-CN.json)。某一行留空时，这个符号没有别名。
+符号表每一行的符号就是下表第一列。简体中文默认档见 [profiles/zh-CN.json](../../profiles/zh-CN.json)。某一行留空时，这个符号没有别名。
 
 同一个别名写在两行里时，符号表靠上的那一行生效。
 

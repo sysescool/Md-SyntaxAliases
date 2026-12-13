@@ -1,3 +1,5 @@
+**中文** | [English](README.en.md)
+
 # Markdown Syntax Aliases
 
 在 Joplin 的 Markdown 编辑器里手打时，把别名换成标准 Markdown 符号，少切一次输入法。默认档是简体中文，也可以按自己的习惯混填别的语言，例如 `$` 写成 `¥, ￥, €, £`。
@@ -20,8 +22,8 @@
 
 ## 文档
 
-- [语法符号](doc/syntax.md)
-- [设置](doc/settings.md)
-- [语言默认档](doc/profiles.md)
-- [编辑器行为](doc/editor.md)
+- [语法符号](doc/zh/syntax.md)
+- [设置](doc/zh/settings.md)
+- [语言默认档](doc/zh/profiles.md)
+- [编辑器行为](doc/zh/editor.md)
 - [构建和发布](GENERATOR_DOC.md)
