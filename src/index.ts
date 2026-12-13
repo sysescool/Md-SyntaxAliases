@@ -33,14 +33,18 @@ joplin.plugins.register({
 			]);
 			await joplin.commands.register({
 				name: 'mdSyntaxAliases.openEditor',
-				label: '编辑 Markdown 符号别名',
+				label: '编辑符号别名',
 				execute: async () => {
 					await openAliasDialog(dialog);
 				},
 			});
-			await joplin.views.menuItems.create(
-				'mdSyntaxAliases.openEditorMenu',
-				'mdSyntaxAliases.openEditor',
+			await joplin.views.menus.create(
+				'mdSyntaxAliases.menu',
+				'Md 符号别名',
+				[{
+					commandName: 'mdSyntaxAliases.openEditor',
+					label: '编辑符号别名',
+				}],
 				MenuItemLocation.Tools,
 			);
 			await joplin.commands.register({
@@ -67,7 +71,7 @@ async function registerSettings(): Promise<void> {
 	await joplin.settings.registerSection(sectionName, {
 		label: 'Markdown 语法别名',
 		iconName: 'fas fa-keyboard',
-		description: '下面每一行左边是语法符号，右边用逗号填写别名，例如 ¥, ￥, €, £。菜单「工具 → 编辑 Markdown 符号别名」会打开同一张表。',
+		description: '下面每一行左边是语法符号，右边用逗号填写别名，例如 ¥, ￥, €, £。菜单「工具 → Md 符号别名 → 编辑符号别名」会打开同一张表。',
 	});
 
 	const profileOptions: Record<string, string> = {};
@@ -92,7 +96,7 @@ async function registerSettings(): Promise<void> {
 			value: 'zh-CN',
 			options: profileOptions,
 			label: '默认档语言',
-			description: '这里只选择语言。要让它盖掉下面的别名，打开菜单「工具 → 编辑 Markdown 符号别名」，再点「填入所选默认档」。',
+			description: '这里只选择语言。要让它盖掉下面的别名，打开菜单「工具 → Md 符号别名 → 编辑符号别名」，再点「填入所选默认档」。',
 		},
 	};
 
