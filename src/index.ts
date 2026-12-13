@@ -71,7 +71,7 @@ async function registerSettings(): Promise<void> {
 	await joplin.settings.registerSection(sectionName, {
 		label: 'Markdown 语法别名',
 		iconName: 'fas fa-keyboard',
-		description: '下面每一行左边是语法符号，右边用逗号填写别名，例如 ¥, ￥, €, £。菜单「工具 → Md 符号别名 → 编辑符号别名」会打开同一张表。',
+		description: '符号别名请打开菜单「工具 → Md 符号别名 → 编辑符号别名」。',
 	});
 
 	const profileOptions: Record<string, string> = {};
@@ -90,7 +90,7 @@ async function registerSettings(): Promise<void> {
 		},
 		[settingKeys.profile]: {
 			section: sectionName,
-			public: true,
+			public: false,
 			type: SettingItemType.String,
 			isEnum: true,
 			value: 'zh-CN',
@@ -103,7 +103,7 @@ async function registerSettings(): Promise<void> {
 	for (const spec of syntaxSymbols) {
 		settings[aliasSettingKey(spec.id)] = {
 			section: sectionName,
-			public: true,
+			public: false,
 			type: SettingItemType.String,
 			value: formatAliasList(defaultSettings.aliases[spec.symbol] ?? []),
 			label: `${spec.symbol}  ${spec.title}`,

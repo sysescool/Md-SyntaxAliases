@@ -11,7 +11,7 @@ export interface SyntaxSymbol {
 	description: string;
 }
 
-// 数组顺序就是设置页从上到下的顺序。同一个别名出现在多行时，靠上的那一行生效。
+// 数组顺序就是符号表从上到下的顺序。同一个别名出现在多行时，靠上的那一行生效。
 export const syntaxSymbols: SyntaxSymbol[] = [
 	{ id: 'hash', symbol: '#', title: '标题', description: '只在行首换成 #，前面可以是空格、Tab 或已经换成的 #。' },
 	{ id: 'quote', symbol: '>', title: '引用', description: '只在行首换成 >。句中的书名号保持原样。' },
