@@ -411,6 +411,7 @@ describe('alias lists', () => {
 			profiles: [{ id: 'zh-CN', name: '中文（简体）' }],
 			aliases: { dollar: '¥, ￥' },
 		});
+		assert.match(html, /overflow-y:\s*auto/);
 		assert.match(html, /name="dollar" value="¥, ￥"/);
 		assert.match(html, /<th class="sym" scope="row">\$<\/th>/);
 		for (const spec of syntaxSymbols) assert.match(html, new RegExp(`name="${spec.id}"`));

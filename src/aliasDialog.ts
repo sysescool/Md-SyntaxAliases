@@ -14,7 +14,25 @@ export function renderAliasDialog(values: AliasDialogValues): string {
 	const rows = syntaxSymbols.map(spec => renderRow(spec, values.aliases[spec.id] ?? '')).join('');
 	return `<form name="aliases">
 <style>
-	body { margin: 0; font-family: sans-serif; }
+	/* Joplin 对话框网页本身是 overflow:hidden，窗口变矮时内容会被裁掉。
+	   把表单铺满网页，由它自己出右侧滚动条。 */
+	html, body, #joplin-plugin-content-root, #joplin-plugin-content {
+		height: 100%;
+		min-height: 0;
+	}
+	body { margin: 0; overflow: hidden; font-family: sans-serif; }
+	#joplin-plugin-content { position: relative; }
+	form {
+		position: absolute;
+		inset: 0;
+		margin: 0;
+		overflow-y: auto;
+		box-sizing: border-box;
+		scrollbar-gutter: stable;
+		scrollbar-color: rgba(120, 120, 120, 0.85) transparent;
+	}
+	form::-webkit-scrollbar { width: 12px; }
+	form::-webkit-scrollbar-thumb { background: rgba(120, 120, 120, 0.8); border-radius: 6px; }
 	.bar { margin: 0 0 12px; }
 	select { font-size: 14px; }
 	table { width: 100%; border-collapse: collapse; }
