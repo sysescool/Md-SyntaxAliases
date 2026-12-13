@@ -2,9 +2,9 @@ import * as assert from 'node:assert/strict';
 import fs from 'fs';
 import path from 'path';
 import { describe, it } from 'node:test';
-import { renderAliasDialog } from './aliasDialog';
-import { activateLocale, catalogFromJson, installCatalogs, localeIdFromFilename, resolveLocale, translate } from './i18n';
-import { syntaxSymbols } from './symbols';
+import { renderAliasDialog } from '../src/aliasDialog';
+import { activateLocale, catalogFromJson, installCatalogs, localeIdFromFilename, resolveLocale, translate } from '../src/i18n';
+import { syntaxSymbols } from '../src/symbols';
 
 function readLocaleDir(dir: string): Record<string, Record<string, string>> {
 	const catalogs: Record<string, Record<string, string>> = {};
@@ -16,7 +16,8 @@ function readLocaleDir(dir: string): Record<string, Record<string, string>> {
 	return catalogs;
 }
 
-const shipped = readLocaleDir(path.join(__dirname, 'locales'));
+const srcDir = path.join(__dirname, '../src');
+const shipped = readLocaleDir(path.join(srcDir, 'locales'));
 
 describe('interface language', () => {
 	it('uses the English file as the key list', () => {
@@ -38,9 +39,9 @@ describe('interface language', () => {
 
 	it('keeps every t() call in the English file', () => {
 		const keys = new Set<string>();
-		for (const name of fs.readdirSync(__dirname)) {
+		for (const name of fs.readdirSync(srcDir)) {
 			if (!name.endsWith('.ts') || name.endsWith('.test.ts')) continue;
-			const text = fs.readFileSync(path.join(__dirname, name), 'utf8');
+			const text = fs.readFileSync(path.join(srcDir, name), 'utf8');
 			for (const match of text.matchAll(/\bt\(\s*['"]([^'"]+)['"]/g)) keys.add(match[1]);
 		}
 		assert.ok(keys.size > 0);

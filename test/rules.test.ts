@@ -1,8 +1,8 @@
 import * as assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { renderAliasDialog } from './aliasDialog';
-import { defaultMarkdownFeatures, symbolInputsEnabled } from './markdownFeatures';
-import { languageProfiles } from './profileRegistry';
+import { renderAliasDialog } from '../src/aliasDialog';
+import { defaultMarkdownFeatures, symbolInputsEnabled } from '../src/markdownFeatures';
+import { languageProfiles } from '../src/profileRegistry';
 import {
 	AliasSettings,
 	defaultSettings,
@@ -14,8 +14,8 @@ import {
 	parseAliasList,
 	settingsFromStored,
 	TextReplacement,
-} from './rules';
-import { aliasSettingKey, settingKeys, syntaxSymbols } from './symbols';
+} from '../src/rules';
+import { aliasSettingKey, settingKeys, syntaxSymbols } from '../src/symbols';
 
 function typeChar(before: string, inserted: string, settings: AliasSettings = defaultSettings): TextReplacement | null {
 	return evaluate(before + inserted, before.length, inserted, settings);

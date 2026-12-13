@@ -5,8 +5,8 @@ import {
 	MarkdownFeatures,
 	markdownFeatureIds,
 	symbolInputsEnabled,
-} from './markdownFeatures';
-import { AliasSettings, defaultSettings, evaluate, normalizeSettings } from './rules';
+} from '../src/markdownFeatures';
+import { AliasSettings, defaultSettings, evaluate, normalizeSettings } from '../src/rules';
 
 // 十个开关共 2^10 = 1024 种开闭组合。每一种都用同一批输入核对替换结果。
 // 期望只取决于真正用到该符号的那些开关，其余开关翻来翻去不该改变结果。

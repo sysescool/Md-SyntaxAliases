@@ -11,5 +11,5 @@
 		"esModuleInterop": true,
 		"baseUrl": "."
 	},
-	"exclude": ["src/**/*.test.ts"]
+	"exclude": ["test"]
 }

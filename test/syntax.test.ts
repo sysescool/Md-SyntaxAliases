@@ -1,6 +1,6 @@
 import * as assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { AliasSettings, defaultSettings, evaluate, normalizeSettings } from './rules';
+import { AliasSettings, defaultSettings, evaluate, normalizeSettings } from '../src/rules';
 
 // Each case types the simplified-Chinese aliases and checks the Markdown
 // source. The list follows the Joplin guide, which is CommonMark plus the

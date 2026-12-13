@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { history, isolateHistory, undo } from '@codemirror/commands';
 import { EditorState, Transaction } from '@codemirror/state';
-import { aliasHistoryFollowup, repairAliasUndo } from './aliasHistory';
+import { aliasHistoryFollowup, repairAliasUndo } from '../src/aliasHistory';
 
 test('undo of an alias replacement restores the typed character before earlier text', () => {
 	let state = EditorState.create({ extensions: [history()] });
