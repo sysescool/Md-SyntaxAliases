@@ -9,6 +9,10 @@
     "update": "npm install -g generator-joplin && yo joplin --node-package-manager npm --update --force"
   },
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sysescool/Md-SyntaxAliases.git"
+  },
   "keywords": [
     "joplin-plugin"
   ],
