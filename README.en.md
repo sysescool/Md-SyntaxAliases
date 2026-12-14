@@ -1,6 +1,7 @@
-[中文](README.md) | **English**
-
+# joplin-plugin
 # Markdown Syntax Aliases
+
+[中文](README.md) | **English**
 
 While you type in Joplin's Markdown editor, aliases are replaced with standard Markdown symbols, so you switch input methods less often. The default profile is Simplified Chinese. You can also mix in other languages, for example `$` as `¥, ￥, €, £`.
 
