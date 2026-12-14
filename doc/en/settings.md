@@ -6,7 +6,7 @@ The labels in the interface follow the language in Joplin's **Tools → Options 
 
 **Replacement delay (milliseconds)** defaults to 100. The character stays on screen until that time has passed, then it is replaced. If the next character is typed before then, the previous character is replaced immediately. `0` replaces it at the next opportunity.
 
-Symbol aliases are edited only from the menu **Tools → Md Syntax Aliases → Edit symbol aliases**. Each row shows a syntax symbol on the left and comma-separated aliases on the right. After you choose **Default language**, **Fill from selected profile** overwrites the table, including rows you have already changed, with that language's default symbols. Nothing is written back until you click **Save**. For example:
+On desktop, symbol aliases are edited from the menu **Tools → Md Syntax Aliases → Edit symbol aliases**. On Android, open the note in the Markdown editor and tap the keyboard button on the editor toolbar. Each row shows a syntax symbol on the left and comma-separated aliases on the right. After you choose **Default language**, **Fill from selected profile** overwrites the table, including rows you have already changed, with that language's default symbols. Nothing is written back until you click **Save**. For example:
 
 ```text
 $    ¥, ￥

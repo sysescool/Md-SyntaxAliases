@@ -1,5 +1,5 @@
 import joplin from 'api';
-import { ContentScriptType, MenuItemLocation, SettingItem, SettingItemType } from 'api/types';
+import { ContentScriptType, MenuItemLocation, SettingItem, SettingItemType, ToolbarButtonLocation } from 'api/types';
 import { renderAliasDialog } from './aliasDialog';
 import { activateLocale, loadBundledCatalogs, t } from './i18n';
 import {
@@ -41,11 +41,16 @@ joplin.plugins.register({
 		});
 		try {
 			const dialog = await joplin.views.dialogs.create('mdSyntaxAliases.aliasDialog');
-			await joplin.views.dialogs.setFitToContent(dialog, false);
+			try {
+				await joplin.views.dialogs.setFitToContent(dialog, false);
+			} catch (error) {
+				console.warn('Md Syntax Aliases: could not size the symbol table', error);
+			}
 			await joplin.views.dialogs.setButtons(dialog, dialogButtons());
 			await joplin.commands.register({
 				name: commands.openEditor,
 				label: t('command.editAliases'),
+				iconName: 'fas fa-keyboard',
 				execute: async () => {
 					await openAliasDialog(dialog);
 				},
@@ -64,14 +69,23 @@ joplin.plugins.register({
 					}
 				},
 			});
-			await joplin.views.menus.create(
-				'mdSyntaxAliases.menu',
-				t('menu.title'),
-				toolsMenuItems(),
-				MenuItemLocation.Tools,
-			);
+			// Android 没有「工具」菜单。编辑器工具栏上的按钮用来打开符号表。
+			if (await runningOnMobile()) {
+				await joplin.views.toolbarButtons.create(
+					'mdSyntaxAliases.editAliasesButton',
+					commands.openEditor,
+					ToolbarButtonLocation.EditorToolbar,
+				);
+			} else {
+				await joplin.views.menus.create(
+					'mdSyntaxAliases.menu',
+					t('menu.title'),
+					toolsMenuItems(),
+					MenuItemLocation.Tools,
+				);
+			}
 		} catch (error) {
-			console.warn('Md Syntax Aliases: could not add the symbol table menu', error);
+			console.warn('Md Syntax Aliases: could not add the symbol table', error);
 		}
 	},
 });
@@ -131,6 +145,16 @@ function dialogButtons(): { id: string; title: string }[] {
 		{ id: 'ok', title: t('dialog.save') },
 		{ id: 'cancel', title: t('dialog.cancel') },
 	];
+}
+
+async function runningOnMobile(): Promise<boolean> {
+	try {
+		const info = await joplin.versionInfo();
+		return info.platform === 'mobile';
+	} catch (error) {
+		console.warn('Md Syntax Aliases: could not read the platform', error);
+		return false;
+	}
 }
 
 let warnedAboutLocale = false;

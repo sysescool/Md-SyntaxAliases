@@ -48,9 +48,15 @@ describe('undo last replacement command', () => {
 		assert.match(index, /label: t\('command\.revert'\)/);
 		assert.match(index, /toolsMenuItems\(\)/);
 		assert.match(index, /MenuItemLocation\.Tools/);
+		assert.match(index, /ToolbarButtonLocation\.EditorToolbar/);
 
 		const editor = fs.readFileSync(path.join(srcDir, 'contentScript.ts'), 'utf8');
 		assert.doesNotMatch(editor, /Mod-Alt-z/);
 		assert.match(editor, /editorCommands\.revert/);
+	});
+
+	it('declares both desktop and mobile in the manifest', () => {
+		const manifest = JSON.parse(fs.readFileSync(path.join(srcDir, 'manifest.json'), 'utf8'));
+		assert.deepEqual(manifest.platforms, ['desktop', 'mobile']);
 	});
 });
