@@ -323,7 +323,7 @@ describe('simplified Chinese defaults', () => {
 		assert.deepEqual(defaultSettings.aliases['('], ['\uFF08']);
 		assert.deepEqual(defaultSettings.aliases[')'], ['\uFF09']);
 		assert.deepEqual(defaultSettings.aliases['.'], ['\u3002']);
-		assert.deepEqual(defaultSettings.aliases[':'], []);
+		assert.deepEqual(defaultSettings.aliases[':'], ['\uFF1A']);
 		assert.deepEqual(defaultSettings.aliases['{'], []);
 		assert.deepEqual(defaultSettings.aliases['}'], []);
 		assert.deepEqual(defaultSettings.aliases['<'], []);
@@ -370,6 +370,8 @@ describe('alias lists', () => {
 	it('falls back to the default profile when settings are missing', () => {
 		assert.deepEqual(normalizeSettings(null).aliases, defaultSettings.aliases);
 		assert.equal(normalizeSettings(null).delayMs, 100);
+		assert.equal(normalizeSettings(null).tableEditing, true);
+		assert.equal(settingsFromStored({}, undefined, false).tableEditing, false);
 	});
 
 	it('keeps a replacement delay of zero and ignores a negative delay', () => {

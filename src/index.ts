@@ -9,6 +9,8 @@ import {
 	MarkdownFeatureId,
 	markdownFeatureIds,
 	markdownFeatureSettingKeys,
+	normalizeTableEditing,
+	tableEditingSettingKey,
 } from './markdownFeatures';
 import { languageProfile, languageProfiles } from './profileRegistry';
 import { AliasSettings, aliasesFromProfile, defaultSettings, editorCommands, formatAliasList, settingsFromStored } from './rules';
@@ -27,6 +29,7 @@ joplin.plugins.register({
 		}
 		await applyInterfaceLanguage();
 		await registerSettings();
+		await migrateEmptyColonAliases();
 		await joplin.contentScripts.onMessage(contentScriptId, async (message: unknown) => {
 			if (message === 'getSettings') return readSettings();
 			return null;
@@ -110,6 +113,13 @@ async function registerSettings(): Promise<void> {
 			step: 10,
 			label: t('settings.delay.label'),
 			description: t('settings.delay.description'),
+		},
+		'mdSyntaxAliases.colonAliasDefaulted': {
+			section: sectionName,
+			public: false,
+			type: SettingItemType.Bool,
+			value: false,
+			label: 'colonAliasDefaulted',
 		},
 		[settingKeys.profile]: {
 			section: sectionName,
@@ -235,14 +245,42 @@ async function applySelectedProfile(): Promise<void> {
 }
 
 async function readSettings(): Promise<AliasSettings> {
-	const [values, features] = await Promise.all([
+	const [values, features, tableEditing] = await Promise.all([
 		joplin.settings.values([
 			settingKeys.delay,
 			...syntaxSymbols.map(spec => aliasSettingKey(spec.id)),
 		]),
 		readMarkdownFeatures(),
+		readTableEditing(),
 	]);
-	return settingsFromStored(values, features);
+	return settingsFromStored(values, features, tableEditing);
+}
+
+async function readTableEditing(): Promise<boolean> {
+	try {
+		const values = await joplin.settings.globalValues([tableEditingSettingKey]);
+		return normalizeTableEditing(values[0]);
+	} catch (error) {
+		console.warn('Md Syntax Aliases: could not read the interactive table editing setting', error);
+		return normalizeTableEditing(undefined);
+	}
+}
+
+// 旧版默认把 : 留空。已经装过插件的笔记库里，这一项仍是空字符串。
+// 只在升级后补一次默认的 ：。用户之后再清空，就保持清空。
+async function migrateEmptyColonAliases(): Promise<void> {
+	const flag = 'mdSyntaxAliases.colonAliasDefaulted';
+	try {
+		if (await joplin.settings.value(flag) === true) return;
+		const key = aliasSettingKey('colon');
+		const raw = await joplin.settings.value(key);
+		if (typeof raw === 'string' && raw.trim() === '') {
+			await joplin.settings.setValue(key, formatAliasList(defaultSettings.aliases[':'] ?? []));
+		}
+		await joplin.settings.setValue(flag, true);
+	} catch (error) {
+		console.warn('Md Syntax Aliases: could not fill the default colon alias', error);
+	}
 }
 
 async function readMarkdownFeatures() {

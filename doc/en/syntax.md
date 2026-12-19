@@ -35,10 +35,10 @@ These symbols occur in base syntax. Their fields in the symbol table can always 
 | `(` | `（` | Link destination | | Replaced only once the link structure is complete |
 | `)` | `）` | Link destination | | Replaced only when already inside a link destination |
 | `.` | `。` | Ordered list `1.` | | Only after digits at the start of a line |
-| `:` | (empty) | Link definition `[text]:`, table alignment | Definition lists need **Enable deflist syntax**. Emoji needs **Enable markdown emoji**. The colon in a footnote or abbreviation definition sits where a link definition's colon sits | See below |
+| `:` | `：` | Link definition `[text]:`, table alignment | Definition lists need **Enable deflist syntax**. Emoji needs **Enable markdown emoji**. The colon in a footnote or abbreviation definition sits where a link definition's colon sits | See below |
 | `<` | (empty) | HTML, autolink | | Once filled in, replaced directly outside code |
 
-`:` and `<` are empty by default. After you fill in an alias, it follows the table above.
+`<` is empty by default. After you fill in an alias, it follows the table above. The default alias of `:` is `：`.
 
 ## Symbols that occur only in extended syntax
 
@@ -121,9 +121,10 @@ With math expressions on, `{` and `}` replace aliases inside a formula, so `￥�
 
 ## Colon
 
-Once an alias is set:
+The default alias is `：`. Clearing the row stops replacement of the fullwidth colon.
 
-- In table alignment, `：---`, `---：`, and `：---：` become `:---`, `---:`, and `:---:`.
+- In table alignment, `：---`, `---：`, and `：---：` become `:---`, `---:`, and `:---:`. Once the delimiter line already contains `-`, `：` becomes `:` immediately.
+- **Tools → Options → Markdown editor → Interactive table editing** may be on or off. Alignment colons are replaced either way. While that switch is on, a fullwidth colon left in the delimiter row keeps the table from parsing, and the interactive cells do not appear.
 - A colon typed right after `]` becomes `:`. A link definition, a footnote definition `[^1]:`, and an abbreviation definition all sit in that position.
 
 After **Enable deflist syntax** is on, a `：` at the start of a line becomes `:`, for a definition list. While that switch is off, a colon at the start of a line stays as it is.

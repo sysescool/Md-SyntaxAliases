@@ -1,4 +1,4 @@
-import { defaultMarkdownFeatures, MarkdownFeatures, normalizeFeatures } from './markdownFeatures';
+import { defaultMarkdownFeatures, defaultTableEditing, MarkdownFeatures, normalizeFeatures, normalizeTableEditing } from './markdownFeatures';
 import { languageProfile } from './profileRegistry';
 import { LanguageProfile, aliasSettingKey, defaultDelayMs, settingKeys, syntaxSymbols } from './symbols';
 
@@ -6,6 +6,8 @@ export interface AliasSettings {
 	aliases: Record<string, string[]>;
 	delayMs: number;
 	features: MarkdownFeatures;
+	/** Joplin「Markdown 编辑器：交互式表格编辑」。对齐冒号的替换不依赖这个开关。 */
+	tableEditing: boolean;
 }
 
 export interface TextReplacement {
@@ -83,6 +85,7 @@ export const defaultSettings: AliasSettings = {
 	aliases: aliasesFromProfile(zhCN),
 	delayMs: defaultDelayMs,
 	features: defaultMarkdownFeatures,
+	tableEditing: defaultTableEditing,
 };
 
 export function normalizeDelay(value: unknown): number {
@@ -91,7 +94,7 @@ export function normalizeDelay(value: unknown): number {
 	return Math.round(number);
 }
 
-export function settingsFromStored(values: Record<string, unknown>, features?: MarkdownFeatures): AliasSettings {
+export function settingsFromStored(values: Record<string, unknown>, features?: MarkdownFeatures, tableEditing?: boolean): AliasSettings {
 	const lists: Record<string, string[]> = {};
 	for (const spec of syntaxSymbols) {
 		const key = aliasSettingKey(spec.id);
@@ -106,6 +109,7 @@ export function settingsFromStored(values: Record<string, unknown>, features?: M
 		aliases: resolveAliases(lists),
 		delayMs: readDelay(values),
 		features: features ?? defaultMarkdownFeatures,
+		tableEditing: normalizeTableEditing(tableEditing),
 	};
 }
 
@@ -118,10 +122,11 @@ function readDelay(values: Record<string, unknown>): number {
 
 export function normalizeSettings(value: unknown): AliasSettings {
 	if (!value || typeof value !== 'object') return copySettings(defaultSettings);
-	const record = value as { aliases?: unknown; delayMs?: unknown; features?: unknown };
+	const record = value as { aliases?: unknown; delayMs?: unknown; features?: unknown; tableEditing?: unknown };
 	const features = normalizeFeatures(record.features);
 	const delayMs = normalizeDelay(record.delayMs);
-	if (!record.aliases || typeof record.aliases !== 'object') return { ...copySettings(defaultSettings), delayMs, features };
+	const tableEditing = normalizeTableEditing(record.tableEditing);
+	if (!record.aliases || typeof record.aliases !== 'object') return { ...copySettings(defaultSettings), delayMs, features, tableEditing };
 	const lists: Record<string, string[]> = {};
 	for (const spec of syntaxSymbols) {
 		const raw = (record.aliases as Record<string, unknown>)[spec.symbol];
@@ -135,7 +140,7 @@ export function normalizeSettings(value: unknown): AliasSettings {
 			lists[spec.symbol] = [];
 		}
 	}
-	return { aliases: resolveAliases(lists), delayMs, features };
+	return { aliases: resolveAliases(lists), delayMs, features, tableEditing };
 }
 
 export function canEvaluateInsertion(inserted: string): boolean {
@@ -297,7 +302,7 @@ export function evaluate(
 function copySettings(settings: AliasSettings): AliasSettings {
 	const lists: Record<string, string[]> = {};
 	for (const spec of syntaxSymbols) lists[spec.symbol] = [...(settings.aliases[spec.symbol] ?? [])];
-	return { aliases: resolveAliases(lists), delayMs: settings.delayMs, features: { ...settings.features } };
+	return { aliases: resolveAliases(lists), delayMs: settings.delayMs, features: { ...settings.features }, tableEditing: settings.tableEditing };
 }
 
 function symbolForAlias(settings: AliasSettings, inserted: string): string | null {
@@ -533,11 +538,35 @@ function convertLinkCloser(doc: string, insertPos: number, inserted: string): Te
 function convertColon(doc: string, insertPos: number, inserted: string, settings: AliasSettings): TextReplacement | null {
 	if (settings.features.emoji) return replaceInserted(insertPos, inserted, ':');
 	if (insertPos > 0 && doc[insertPos - 1] === '-') return replaceInserted(insertPos, inserted, ':');
+	// 交互式表格编辑打开时，分隔行一旦含有全角冒号，整张表就解析失败。
+	// 这个开关开或关，分隔行上的冒号别名都要换成 :。tableEditing 只记录该设置。
+	if (isTableDelimiterLine(doc, insertPos, settings.aliases[':'] ?? [])) {
+		return replaceInserted(insertPos, inserted, ':');
+	}
 	const previous = insertPos > 0 ? doc[insertPos - 1] : '';
 	const closeAliases = settings.aliases[']'] ?? [];
 	if (previous === ']' || closeAliases.includes(previous)) return replaceInserted(insertPos, inserted, ':');
 	if (settings.features.deflist && /^[ \t]*$/.test(linePrefix(doc, insertPos))) return replaceInserted(insertPos, inserted, ':');
 	return null;
+}
+
+function isTableDelimiterLine(doc: string, pos: number, colonAliases: readonly string[]): boolean {
+	const lineStart = doc.lastIndexOf('\n', pos - 1) + 1;
+	let lineEnd = doc.indexOf('\n', pos);
+	if (lineEnd < 0) lineEnd = doc.length;
+	const line = doc.slice(lineStart, lineEnd).replace(/\r/g, '');
+	if (!line.includes('|')) return false;
+	let sawDash = false;
+	for (const char of line) {
+		if (char === '-') {
+			sawDash = true;
+			continue;
+		}
+		if (char === '|' || char === ' ' || char === '\t' || char === ':') continue;
+		if (colonAliases.includes(char)) continue;
+		return false;
+	}
+	return sawDash;
 }
 
 function convertAlignmentColon(doc: string, insertPos: number, inserted: string, settings: AliasSettings): TextReplacement | null {

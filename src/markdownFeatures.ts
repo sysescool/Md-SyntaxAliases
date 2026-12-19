@@ -19,6 +19,11 @@ export type MarkdownFeatureId = typeof markdownFeatureIds[number];
 
 export type MarkdownFeatures = Record<MarkdownFeatureId, boolean>;
 
+// 「工具 → 选项 → Markdown 编辑器 → 交互式表格编辑」。打开时表格画成可点的格子，
+// 分隔行里的对齐冒号仍必须是半角 :，否则整张表解析失败，格子也不会出现。
+export const tableEditingSettingKey = 'editor.tableEditing';
+export const defaultTableEditing = true;
+
 export const markdownFeatureSettingKeys: Record<MarkdownFeatureId, string> = {
 	katex: 'markdown.plugin.katex',
 	mark: 'markdown.plugin.mark',
@@ -82,4 +87,8 @@ export function featuresFromGlobalValues(values: readonly unknown[]): MarkdownFe
 		if (typeof flag === 'boolean') features[id] = flag;
 	});
 	return features;
+}
+
+export function normalizeTableEditing(value: unknown): boolean {
+	return typeof value === 'boolean' ? value : defaultTableEditing;
 }

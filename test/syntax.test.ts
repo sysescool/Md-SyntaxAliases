@@ -175,8 +175,9 @@ describe('CommonMark', () => {
 		expectTyped('｜ －－－ ｜', '| －－－ |');
 	});
 
-	it('types table alignment once a colon alias is set', () => {
+	it('types table alignment with the default colon alias', () => {
 		const typed = '｜ ：--- ｜ ：---： ｜ ---： ｜';
+		expectTyped(typed, '| :--- | :---: | ---: |');
 		expectTyped(typed, '| :--- | :---: | ---: |', extended);
 	});
 

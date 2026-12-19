@@ -67,7 +67,7 @@
 	"symbol.dot.title": "Ordered list",
 	"symbol.dot.description": "Replaced with . only after digits at the start of a line, so 1。 becomes 1. A full stop at the end of a sentence stays as it is.",
 	"symbol.colon.title": "Colon",
-	"symbol.colon.description": "Once an alias is set, a colon in table alignment or after ] becomes :. With Enable deflist syntax on, a colon at the start of a line is replaced too. With Enable markdown emoji on, it is replaced anywhere outside code. Empty by default.",
+	"symbol.colon.description": "A colon in table alignment or after ] becomes :. With Enable deflist syntax on, a colon at the start of a line is replaced too. With Enable markdown emoji on, it is replaced anywhere outside code. The default alias is ：.",
 	"symbol.braceOpen.title": "Opening brace",
 	"symbol.braceOpen.description": "With math expressions on, an alias inside a formula becomes {. With the table of contents extension on, the brace in ${toc} is replaced too. The row cannot be edited when both are off. Empty by default.",
 	"symbol.braceClose.title": "Closing brace",

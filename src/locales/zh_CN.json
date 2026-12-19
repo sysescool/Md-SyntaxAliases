@@ -67,7 +67,7 @@
 	"symbol.dot.title": "有序列表",
 	"symbol.dot.description": "只在行首数字后面换成 .，例如 1。 变成 1.。句尾的句号保持原样。",
 	"symbol.colon.title": "冒号",
-	"symbol.colon.description": "填了别名之后，表格对齐和 ] 后面的冒号会换成 :。打开「启用 deflist 语法」后，行首的冒号也会换。打开「启用 Markdown Emoji」后，代码外任意位置都换。默认留空。",
+	"symbol.colon.description": "表格对齐和 ] 后面的冒号会换成 :。打开「启用 deflist 语法」后，行首的冒号也会换。打开「启用 Markdown Emoji」后，代码外任意位置都换。默认别名是 ：。",
 	"symbol.braceOpen.title": "左花括号",
 	"symbol.braceOpen.description": "数学表达式打开时，公式里的别名换成 {。目录扩展打开时，${toc} 里的也会换。两个都关着时这一行不能编辑。默认留空。",
 	"symbol.braceClose.title": "右花括号",
