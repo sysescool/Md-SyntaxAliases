@@ -95,11 +95,12 @@ Once a line already has at least three halfwidth `~` characters, typing another 
 With footnotes on:
 
 - `[＾1]` and `【＾1】` become `[^1]`.
-- `＾[注]` and `＾【注】` become `^[注]`.
+- `【……1】` also becomes `[^1]`. The definition line `【……1】：` becomes `[^1]:`.
+- `＾[注]` and `＾【注】` become `^[注]`. `……【注】` also becomes `^[注]`.
 
 With superscript on, a pair with a short formula in the middle, such as `X＾2＾`, becomes `X^2^`. A lone `……` stays as it is. `x……2……` becomes `x^2^`. `他说……然后……` stays as it is. An input method may commit both ellipsis characters at once, or you may type `…` in two steps.
 
-With only footnotes on, `X＾2＾` and `x……2……` stay as they are. With only superscript on, `[＾1]` and `＾[注]` stay as they are.
+With only footnotes on, `X＾2＾` and `x……2……` stay as they are, and `【……1】` still becomes a footnote. With only superscript on, `[＾1]`, `【……1】`, and `＾[注]` stay as they are.
 
 With the multimarkdown table extension on, two `＾` in a row become `^^`. While it is off, that pair is left alone.
 
@@ -141,7 +142,7 @@ After **Enable markdown emoji** is on, a colon is replaced anywhere outside code
 - `【文字】（` on the same line becomes `[文字](`. Text longer than 200 characters is left alone.
 - Once it is already after `[文字](`, `）` becomes `)`.
 
-With footnotes on, the brackets also work with `^`: `【＾1】` becomes `[^1]`, and `＾【注】` becomes `^[注]`. `[toc]`, `[[toc]]`, and `[[_toc_]]` use brackets and `_`, which follow base syntax. `${toc}` is described under math and the table of contents.
+With footnotes on, the brackets also work with `^`: `【＾1】` and `【……1】` become `[^1]`, and `＾【注】` and `……【注】` become `^[注]`. `[toc]`, `[[toc]]`, and `[[_toc_]]` use brackets and `_`, which follow base syntax. `${toc}` is described under math and the table of contents.
 
 ## Code regions
 

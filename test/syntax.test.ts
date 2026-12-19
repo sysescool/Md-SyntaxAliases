@@ -265,9 +265,11 @@ describe('Joplin Markdown plugins', () => {
 	it('types footnotes without turning superscript on', () => {
 		expectTyped('这里有个脚注[＾1]', '这里有个脚注[^1]');
 		expectTyped('【＾1】', '[^1]');
+		expectTyped('【……1】', '[^1]');
 		expectTyped('行内注。＾[写在句子里]', '行内注。^[写在句子里]');
 		expectTyped('行内注。＾【写在句子里】', '行内注。^[写在句子里]');
-		expectTyped('【＾1】： 脚注', '[^1]: 脚注', extended);
+		expectTyped('【＾1】： 脚注', '[^1]: 脚注');
+		expectTyped('【……1】： 脚注', '[^1]: 脚注');
 		expectTyped('X＾2＾', 'X＾2＾');
 	});
 

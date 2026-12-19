@@ -187,8 +187,10 @@ const plusSamples: Sample[] = [
 const caretSamples: Sample[] = [
 	{ name: '脚注引用', input: '[＾1]', expected: features => pick(features.footnote, '[^1]', '[＾1]') },
 	{ name: '全角脚注引用', input: '【＾1】', expected: features => pick(features.footnote, '[^1]', '【＾1】') },
+	{ name: '省略号脚注引用', input: '【……1】', expected: features => pick(features.footnote, '[^1]', '【……1】') },
 	{ name: '行内脚注', input: '＾[注]', expected: features => pick(features.footnote, '^[注]', '＾[注]') },
 	{ name: '全角行内脚注', input: '＾【写】', expected: features => pick(features.footnote, '^[写]', '＾【写】') },
+	{ name: '省略号行内脚注', input: '……【注】', expected: features => pick(features.footnote, '^[注]', '……【注】') },
 	{ name: '上标', input: 'X＾2＾', expected: features => pick(features.sup, 'X^2^', 'X＾2＾') },
 	{ name: '省略号上标', input: 'x……2……', expected: features => pick(features.sup, 'x^2^', 'x……2……') },
 	{ name: '单独省略号', input: '……', expected: () => '……' },
@@ -205,6 +207,11 @@ const caretSamples: Sample[] = [
 		input: '【＾1】： 正文',
 		// 冒号紧挨 ] 的别名，脚注开关关着也会换成半角冒号。方括号和脱字符仍看脚注开关。
 		expected: features => pick(features.footnote, '[^1]: 正文', '【＾1】: 正文'),
+	},
+	{
+		name: '省略号脚注定义',
+		input: '【……1】： 正文',
+		expected: features => pick(features.footnote, '[^1]: 正文', '【……1】: 正文'),
 	},
 ];
 

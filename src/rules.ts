@@ -225,6 +225,10 @@ export function evaluate(
 	if (inserted === IDEOGRAPHIC_SPACE) return convertIdeographicSpace(doc, insertPos, inserted);
 
 	if ((inserted === ELLIPSIS || inserted === '\u2026') && ellipsisOwnedByCaret(settings.aliases)) {
+		if (settings.features.footnote) {
+			const footnote = convertEllipsisFootnote(doc, insertPos, inserted, settings.aliases['['] ?? []);
+			if (footnote) return footnote;
+		}
 		if (!settings.features.sup) return null;
 		return convertSuperscript(doc, insertPos, inserted);
 	}
@@ -702,12 +706,41 @@ function convertInlineFootnote(
 	if (insertPos === 0) return null;
 	const previous = doc[insertPos - 1];
 	if (previous === '^') return replaceInserted(insertPos, inserted, '[');
-	if (!caretAliases.includes(previous)) return null;
+	if (caretAliases.includes(previous)) {
+		return {
+			from: insertPos - 1,
+			to: insertPos + inserted.length,
+			insert: '^[',
+			original: doc.slice(insertPos - 1, insertPos + inserted.length),
+		};
+	}
+	if (insertPos >= ELLIPSIS.length && doc.slice(insertPos - ELLIPSIS.length, insertPos) === ELLIPSIS && caretAliases.includes(ELLIPSIS)) {
+		return {
+			from: insertPos - ELLIPSIS.length,
+			to: insertPos + inserted.length,
+			insert: '^[',
+			original: doc.slice(insertPos - ELLIPSIS.length, insertPos + inserted.length),
+		};
+	}
+	return null;
+}
+
+function convertEllipsisFootnote(
+	doc: string,
+	insertPos: number,
+	inserted: string,
+	openAliases: readonly string[],
+): TextReplacement | null {
+	const closer = superscriptDelimiter(doc, insertPos, inserted);
+	if (!closer || closer.from === 0) return null;
+	const previous = doc[closer.from - 1];
+	if (previous !== '[' && !openAliases.includes(previous)) return null;
+	const openLength = previous.length;
 	return {
-		from: insertPos - 1,
-		to: insertPos + inserted.length,
-		insert: '^[',
-		original: doc.slice(insertPos - 1, insertPos + inserted.length),
+		from: closer.from - openLength,
+		to: closer.to,
+		insert: '[^',
+		original: doc.slice(closer.from - openLength, closer.to),
 	};
 }
 

@@ -43,7 +43,7 @@
 	"symbol.tilde.title": "波浪号",
 	"symbol.tilde.description": "连续两个换成 ~~，用于删除线和波浪号围栏。打开「启用 ~sub~ 语法」后，包住短公式的一对换成下标。一行里已经有至少三个半角 ~ 的代码围栏不再替换。",
 	"symbol.caret.title": "脱字符",
-	"symbol.caret.description": "脚注打开时换成 [^ 和 ^[。上标打开时，包住短公式的一对换成 ^。MultiMarkdown 表格打开时，连续两个换成 ^^。",
+	"symbol.caret.description": "脚注打开时换成 [^ 和 ^[，省略号 …… 也可以。上标打开时，包住短公式的一对换成 ^。MultiMarkdown 表格打开时，连续两个换成 ^^。",
 	"symbol.equal.title": "等号",
 	"symbol.equal.description": "一行里只有等号时换成 =，用来写 Setext 标题。打开「启用 ==mark== 语法」后，代码外任意位置都换成 =。",
 	"symbol.plus.title": "加号",

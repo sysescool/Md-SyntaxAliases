@@ -43,7 +43,7 @@
 	"symbol.tilde.title": "Tilde",
 	"symbol.tilde.description": "Two in a row become ~~, for strikethrough and tilde fences. With Enable ~sub~ syntax on, a pair around a short formula becomes a subscript. A code fence that already has at least three halfwidth ~ characters on the line is left alone.",
 	"symbol.caret.title": "Caret",
-	"symbol.caret.description": "With footnotes on, this becomes [^ and ^[. With superscript on, a pair around a short formula becomes ^. With the multimarkdown table extension on, two in a row become ^^.",
+	"symbol.caret.description": "With footnotes on, this becomes [^ and ^[, including the ellipsis …… . With superscript on, a pair around a short formula becomes ^. With the multimarkdown table extension on, two in a row become ^^.",
 	"symbol.equal.title": "Equals",
 	"symbol.equal.description": "Replaced with = when the line contains only equals signs, for a Setext heading. With Enable ==mark== syntax on, it is replaced with = anywhere outside code.",
 	"symbol.plus.title": "Plus",
