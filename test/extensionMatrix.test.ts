@@ -139,6 +139,7 @@ const baseSamples: Sample[] = [
 	{ name: '句号', input: '句。', expected: () => '句。' },
 	{ name: 'HTML', input: '这是 ＜b>粗</b>', expected: () => '这是 <b>粗</b>' },
 	{ name: '任务列表', input: '－ [ ] 牛奶', expected: () => '- [ ] 牛奶' },
+	{ name: '全角任务列表', input: '－ 【 】 任务一\n－ 【x】 任务二', expected: () => '- [ ] 任务一\n- [x] 任务二' },
 	{
 		name: '代码块里的别名',
 		input: '···\n＝＝＋＋～～＾＾：：｛｝￥＜\n···',

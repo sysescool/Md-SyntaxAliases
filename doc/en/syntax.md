@@ -142,6 +142,8 @@ After **Enable markdown emoji** is on, a colon is replaced anywhere outside code
 - `【文字】（` on the same line becomes `[文字](`. Text longer than 200 characters is left alone.
 - Once it is already after `[文字](`, `）` becomes `)`.
 
+A task list converts the brackets after the list marker and space: `- 【 】 task` becomes `- [ ] task`, and `- 【x】 task` becomes `- [x] task`. `*` lists, `+` lists, and indented task items are replaced the same way. If bracket pairing first produces `【】`, typing a space or `x` in the middle still converts. A lone `【注释】`, or `- 【文字】`, stays as it is.
+
 With footnotes on, the brackets also work with `^`: `【＾1】` and `【……1】` become `[^1]`, and `＾【注】` and `……【注】` become `^[注]`. `[toc]`, `[[toc]]`, and `[[_toc_]]` use brackets and `_`, which follow base syntax. `${toc}` is described under math and the table of contents.
 
 ## Code regions

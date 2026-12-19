@@ -199,6 +199,7 @@ describe('CommonMark', () => {
 describe('Joplin extras', () => {
 	it('types task list items', () => {
 		expectTyped('－ [ ] Milk\n－ [x] Rice\n－ [ ] Eggs', '- [ ] Milk\n- [x] Rice\n- [ ] Eggs');
+		expectTyped('－ 【 】 任务一\n－ 【x】 任务二', '- [ ] 任务一\n- [x] 任务二');
 	});
 
 	it('types inline and block math', () => {

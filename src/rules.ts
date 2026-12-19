@@ -222,7 +222,16 @@ export function evaluate(
 
 	if (isInsideCode(doc, insertPos)) return null;
 
-	if (inserted === IDEOGRAPHIC_SPACE) return convertIdeographicSpace(doc, insertPos, inserted);
+	if (inserted === IDEOGRAPHIC_SPACE) {
+		const task = convertTaskCheckbox(doc, insertPos, inserted, settings);
+		if (task) return task;
+		return convertIdeographicSpace(doc, insertPos, inserted);
+	}
+
+	if (inserted === ' ' || inserted === 'x' || inserted === 'X' || inserted === 'ｘ' || inserted === 'Ｘ') {
+		const task = convertTaskCheckbox(doc, insertPos, inserted, settings);
+		if (task) return task;
+	}
 
 	if ((inserted === ELLIPSIS || inserted === '\u2026') && ellipsisOwnedByCaret(settings.aliases)) {
 		if (settings.features.footnote) {
@@ -241,6 +250,10 @@ export function evaluate(
 		if (inserted === '[' && settings.features.footnote) {
 			const inline = convertInlineFootnote(doc, insertPos, inserted, settings.aliases['^'] ?? []);
 			if (inline) return inline;
+		}
+		if (inserted === ']') {
+			const task = convertTaskCheckbox(doc, insertPos, inserted, settings);
+			if (task) return task;
 		}
 		return null;
 	}
@@ -294,10 +307,14 @@ export function evaluate(
 	if (symbol === '[') {
 		const image = convertImageMarker(doc, insertPos, inserted, settings.aliases['!'] ?? []);
 		if (image) return image;
+		const task = convertTaskCheckbox(doc, insertPos, inserted, settings);
+		if (task) return task;
 		if (!settings.features.footnote) return null;
 		return convertInlineFootnote(doc, insertPos, inserted, settings.aliases['^'] ?? []);
 	}
 	if (symbol === ']') {
+		const task = convertTaskCheckbox(doc, insertPos, inserted, settings);
+		if (task) return task;
 		if (settings.features.footnote && closesFootnote(doc, insertPos)) return replaceInserted(insertPos, inserted, ']');
 		return null;
 	}
@@ -518,6 +535,61 @@ function convertTildePair(doc: string, insertPos: number, inserted: string, tild
 		insert: '~~',
 		original: doc.slice(from, to),
 	};
+}
+
+function convertTaskCheckbox(
+	doc: string,
+	insertPos: number,
+	_inserted: string,
+	settings: AliasSettings,
+): TextReplacement | null {
+	const lineStart = doc.lastIndexOf('\n', insertPos - 1) + 1;
+	let lineEnd = doc.indexOf('\n', insertPos);
+	if (lineEnd < 0) lineEnd = doc.length;
+	const line = doc.slice(lineStart, lineEnd).replace(/\r/g, '');
+	const openAliases = settings.aliases['['] ?? [];
+	const closeAliases = settings.aliases[']'] ?? [];
+
+	let index = skipMarkdownSpaces(line);
+	if (index >= line.length) return null;
+	const marker = line[index];
+	if (marker !== '-' && marker !== '*' && marker !== '+') return null;
+	index += 1;
+	const afterMarker = skipMarkdownSpaces(line, index);
+	if (afterMarker === index) return null;
+	index = afterMarker;
+	if (index >= line.length) return null;
+
+	const opener = line[index];
+	if (opener !== '[' && !openAliases.includes(opener)) return null;
+	const openerAt = index;
+	index += 1;
+	if (index >= line.length) return null;
+
+	const mark = taskMark(line[index]);
+	if (!mark) return null;
+	index += 1;
+	if (index >= line.length) return null;
+	const closer = line[index];
+	if (closer !== ']' && !closeAliases.includes(closer)) return null;
+	const closerAt = index;
+
+	const insertedAt = insertPos - lineStart;
+	if (insertedAt < openerAt || insertedAt > closerAt) return null;
+
+	return {
+		from: lineStart + openerAt,
+		to: lineStart + closerAt + closer.length,
+		insert: `[${mark}]`,
+		original: doc.slice(lineStart + openerAt, lineStart + closerAt + closer.length),
+	};
+}
+
+function taskMark(char: string): string | null {
+	if (char === ' ' || char === IDEOGRAPHIC_SPACE) return ' ';
+	if (char === 'x' || char === 'ｘ') return 'x';
+	if (char === 'X' || char === 'Ｘ') return 'X';
+	return null;
 }
 
 function convertImageMarker(doc: string, insertPos: number, inserted: string, bangAliases: readonly string[]): TextReplacement | null {
