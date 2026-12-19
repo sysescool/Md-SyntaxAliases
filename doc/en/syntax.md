@@ -132,7 +132,7 @@ The default alias is `：`. Clearing the row stops replacement of the fullwidth 
 
 After **Enable deflist syntax** is on, a `：` at the start of a line becomes `:`, for a definition list. While that switch is off, a colon at the start of a line stays as it is.
 
-After **Enable markdown emoji** is on, a colon is replaced anywhere outside code, so `:smile:` can be typed. While that switch is off, `：smile：` in the middle of a sentence stays as it is.
+After **Enable markdown emoji** is on, a colon is replaced anywhere outside code, so `:smile:` can be typed. `这有一个表情：joy：` therefore becomes `这有一个表情:joy:`. While that switch is off, `：smile：` and `这有一个表情：joy：` in the middle of a sentence stay as they are.
 
 ## Links and images
 

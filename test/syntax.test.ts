@@ -315,6 +315,8 @@ describe('Joplin Markdown plugins', () => {
 		expectTyped('：smile：', '：smile：', extended);
 		expectTyped('：smile：', ':smile:', emojiOn);
 		expectTyped('好：smile：啊', '好:smile:啊', emojiOn);
+		expectTyped('这有一个表情：joy：', '这有一个表情:joy:', emojiOn);
+		expectTyped('这有一个表情：joy：', '这有一个表情：joy：');
 	});
 
 	it('types a MultiMarkdown pipe table', () => {
