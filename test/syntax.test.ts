@@ -259,7 +259,9 @@ describe('Joplin Markdown plugins', () => {
 		expectTyped('X＾2＾', 'X＾2＾');
 		expectTyped('x……2……', 'x……2……');
 		expectTyped('H～2～O', 'H~2~O', scriptsOn);
+		expectTyped('H～２～O', 'H~２~O', scriptsOn);
 		expectTyped('X＾2＾', 'X^2^', scriptsOn);
+		expectTyped('X＾２＾', 'X^２^', scriptsOn);
 		expectTyped('x……2……', 'x^2^', scriptsOn);
 	});
 

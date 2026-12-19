@@ -153,6 +153,7 @@ const tildeSamples: Sample[] = [
 	{ name: '数字区间', input: '5～10', expected: () => '5～10' },
 	{ name: '中文之间的波浪号', input: '～你好～', expected: () => '～你好～' },
 	{ name: '下标', input: 'H～2～O', expected: features => pick(features.sub, 'H~2~O', 'H～2～O') },
+	{ name: '全角下标', input: 'H～２～O', expected: features => pick(features.sub, 'H~２~O', 'H～２～O') },
 ];
 
 const equalSamples: Sample[] = [

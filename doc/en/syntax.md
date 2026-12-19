@@ -84,7 +84,7 @@ The other characters in the list follow a different rule, so a middle dot inside
 
 Two `～` in a row become `~~`. That is strikethrough, and another one can still grow a tilde fence. A lone `5～10` stays as it is.
 
-After **Enable ~sub~ syntax** is on, a pair with a short formula in the middle, such as `～sub～`, becomes `~sub~`. Chinese or a space in the middle is left alone, so `～你好～` stays as it is. While that switch is off, the subscript pair is left alone.
+After **Enable ~sub~ syntax** is on, a pair with a short formula in the middle, such as `～sub～`, becomes `~sub~`. Fullwidth digits and letters count as a short formula, so `H～２～O` becomes `H~２~O` and the digits stay fullwidth. Chinese or a space in the middle is left alone, so `～你好～` stays as it is. While that switch is off, the subscript pair is left alone.
 
 Once a line already has at least three halfwidth `~` characters, typing another tilde alias does not split the fence.
 
@@ -98,7 +98,7 @@ With footnotes on:
 - `【……1】` also becomes `[^1]`. The definition line `【……1】：` becomes `[^1]:`.
 - `＾[注]` and `＾【注】` become `^[注]`. `……【注】` also becomes `^[注]`.
 
-With superscript on, a pair with a short formula in the middle, such as `X＾2＾`, becomes `X^2^`. A lone `……` stays as it is. `x……2……` becomes `x^2^`. `他说……然后……` stays as it is. An input method may commit both ellipsis characters at once, or you may type `…` in two steps.
+With superscript on, a pair with a short formula in the middle, such as `X＾2＾`, becomes `X^2^`. Fullwidth digits work too: `X＾２＾` becomes `X^２^`. A lone `……` stays as it is. `x……2……` becomes `x^2^`, and `x……２……` becomes `x^２^`. `他说……然后……` stays as it is. An input method may commit both ellipsis characters at once, or you may type `…` in two steps.
 
 With only footnotes on, `X＾2＾` and `x……2……` stay as they are, and `【……1】` still becomes a footnote. With only superscript on, `[＾1]`, `【……1】`, and `＾[注]` stay as they are.
 

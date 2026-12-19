@@ -519,7 +519,9 @@ function superscriptDelimiter(doc: string, insertPos: number, inserted: string):
 }
 
 function isScriptLabel(label: string): boolean {
-	return label.length > 0 && label.length <= SCRIPT_LABEL_LIMIT && SCRIPT_LABEL.test(label);
+	if (label.length === 0 || label.length > SCRIPT_LABEL_LIMIT) return false;
+	// 全角数字、字母和公式符号先折成半角再判断，替换时仍保留用户打出的字符。
+	return SCRIPT_LABEL.test(label.normalize('NFKC'));
 }
 
 function convertTildePair(doc: string, insertPos: number, inserted: string, tildeAliases: readonly string[]): TextReplacement | null {
