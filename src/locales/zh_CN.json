@@ -29,7 +29,7 @@
 	"profile.label": "默认档语言",
 	"profile.description": "这里只选择语言。要让它盖掉下面的别名，打开菜单「工具 → Md 符号别名 → 编辑符号别名」，再点「填入所选默认档」。",
 	"symbol.hash.title": "标题",
-	"symbol.hash.description": "只在行首换成 #，前面可以是空格、Tab 或已经换成的 #。",
+	"symbol.hash.description": "只在行首换成 #，前面可以是空格、Tab、全角空格或已经换成的 #。标记后的全角空格会换成半角空格。",
 	"symbol.quote.title": "引用",
 	"symbol.quote.description": "只在行首换成 >。句中的书名号保持原样。",
 	"symbol.dash.title": "列表",

@@ -29,7 +29,7 @@
 	"profile.label": "Default language",
 	"profile.description": "This only selects a language. To overwrite the aliases with it, open Tools → Md Syntax Aliases → Edit symbol aliases, then click Fill from selected profile.",
 	"symbol.hash.title": "Heading",
-	"symbol.hash.description": "Replaced with # only at the start of a line. Spaces, tabs, or a # already inserted may come before it.",
+	"symbol.hash.description": "Replaced with # only at the start of a line. Spaces, tabs, an ideographic space, or a # already inserted may come before it. An ideographic space after the marker becomes a halfwidth space.",
 	"symbol.quote.title": "Quote",
 	"symbol.quote.description": "Replaced with > only at the start of a line. Book-title marks in the middle of a sentence stay as they are.",
 	"symbol.dash.title": "List",

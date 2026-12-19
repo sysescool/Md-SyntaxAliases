@@ -29,6 +29,7 @@ export const editorCommands = {
 
 const ELLIPSIS = '\u2026\u2026';
 const FULLWIDTH_GRAVE = '\uFF40';
+const IDEOGRAPHIC_SPACE = '\u3000';
 const SCRIPT_LABEL = /^[\w+\-*/=().,]+$/;
 const SCRIPT_LABEL_LIMIT = 40;
 const LABEL_LIMIT = 200;
@@ -221,6 +222,8 @@ export function evaluate(
 
 	if (isInsideCode(doc, insertPos)) return null;
 
+	if (inserted === IDEOGRAPHIC_SPACE) return convertIdeographicSpace(doc, insertPos, inserted);
+
 	if ((inserted === ELLIPSIS || inserted === '\u2026') && ellipsisOwnedByCaret(settings.aliases)) {
 		if (!settings.features.sup) return null;
 		return convertSuperscript(doc, insertPos, inserted);
@@ -335,16 +338,59 @@ function linePrefix(doc: string, pos: number): string {
 	return doc.slice(lineStart, pos).replace(/\r/g, '');
 }
 
+function isMarkdownSpace(char: string): boolean {
+	return char === ' ' || char === '\t' || char === IDEOGRAPHIC_SPACE;
+}
+
+function isMarkdownSpaceRun(text: string): boolean {
+	for (const char of text) {
+		if (!isMarkdownSpace(char)) return false;
+	}
+	return true;
+}
+
+function skipMarkdownSpaces(text: string, start = 0): number {
+	let index = start;
+	while (index < text.length && isMarkdownSpace(text[index])) index += 1;
+	return index;
+}
+
+function convertIdeographicSpace(doc: string, insertPos: number, inserted: string): TextReplacement | null {
+	if (!isSyntacticSpacePosition(doc, insertPos)) return null;
+	return replaceInserted(insertPos, inserted, ' ');
+}
+
+function isSyntacticSpacePosition(doc: string, pos: number): boolean {
+	const prefix = linePrefix(doc, pos);
+	if (isMarkdownSpaceRun(prefix)) return true;
+	let index = skipMarkdownSpaces(prefix);
+	if (index >= prefix.length) return true;
+
+	const mark = prefix[index];
+	if (mark === '#' || mark === '>' || mark === '-' || mark === '*' || mark === '+' || mark === '=') {
+		while (index < prefix.length && prefix[index] === mark) index += 1;
+		return skipMarkdownSpaces(prefix, index) === prefix.length;
+	}
+
+	const digitsStart = index;
+	while (index < prefix.length && prefix[index] >= '0' && prefix[index] <= '9') index += 1;
+	const digits = index - digitsStart;
+	if (digits >= 1 && digits <= 9 && prefix[index] === '.') {
+		return skipMarkdownSpaces(prefix, index + 1) === prefix.length;
+	}
+
+	if (!prefix.includes('|')) return false;
+	const cell = prefix.slice(prefix.lastIndexOf('|') + 1);
+	return /^[ \t\u3000\-:]*$/.test(cell);
+}
+
 function isOrderedListPrefix(prefix: string): boolean {
-	let index = 0;
-	while (index < prefix.length && (prefix[index] === ' ' || prefix[index] === '\t')) index += 1;
-	const digits = prefix.slice(index);
+	const digits = prefix.slice(skipMarkdownSpaces(prefix));
 	return digits.length >= 1 && digits.length <= 9 && /^[0-9]+$/.test(digits);
 }
 
 function isMarkPrefix(prefix: string, ascii: string): boolean {
-	let index = 0;
-	while (index < prefix.length && (prefix[index] === ' ' || prefix[index] === '\t')) index += 1;
+	let index = skipMarkdownSpaces(prefix);
 	while (index < prefix.length && prefix[index] === ascii) index += 1;
 	return index === prefix.length;
 }
@@ -352,7 +398,7 @@ function isMarkPrefix(prefix: string, ascii: string): boolean {
 function isDelimiterStart(doc: string, pos: number): boolean {
 	if (pos === 0) return true;
 	const previous = doc[pos - 1];
-	return previous === ' ' || previous === '\t' || previous === '\n' || previous === '\r';
+	return isMarkdownSpace(previous) || previous === '\n' || previous === '\r';
 }
 
 function convertMiddleDot(doc: string, insertPos: number, inserted: string): TextReplacement | null {
@@ -487,7 +533,7 @@ function convertImageMarker(doc: string, insertPos: number, inserted: string, ba
 }
 
 function isLineBoundary(char: string | undefined): boolean {
-	return char === undefined || char === ' ' || char === '\t' || char === '\n' || char === '\r';
+	return char === undefined || isMarkdownSpace(char) || char === '\n' || char === '\r';
 }
 
 function convertLinkOpener(
@@ -546,7 +592,7 @@ function convertColon(doc: string, insertPos: number, inserted: string, settings
 	const previous = insertPos > 0 ? doc[insertPos - 1] : '';
 	const closeAliases = settings.aliases[']'] ?? [];
 	if (previous === ']' || closeAliases.includes(previous)) return replaceInserted(insertPos, inserted, ':');
-	if (settings.features.deflist && /^[ \t]*$/.test(linePrefix(doc, insertPos))) return replaceInserted(insertPos, inserted, ':');
+	if (settings.features.deflist && isMarkdownSpaceRun(linePrefix(doc, insertPos))) return replaceInserted(insertPos, inserted, ':');
 	return null;
 }
 
@@ -735,7 +781,7 @@ function isInsideMath(doc: string, pos: number): boolean {
 	const lines = source.split('\n');
 	let block = false;
 	for (let index = 0; index < lines.length - 1; index += 1) {
-		if (/^[ \t]*\$\$[ \t]*$/.test(lines[index].replace(/\r$/, ''))) block = !block;
+		if (/^[ \t\u3000]*\$\$[ \t\u3000]*$/.test(lines[index].replace(/\r$/, ''))) block = !block;
 	}
 	if (block) return true;
 	const line = lines[lines.length - 1].replace(/\r/g, '');

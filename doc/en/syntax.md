@@ -57,7 +57,9 @@ Joplin turns math expressions, highlight, footnotes, and the table of contents o
 
 ## Start of a line
 
-`#`, `>`, and `-` are replaced only at the beginning of a line. Spaces, tabs, or the same halfwidth symbol already inserted may come before it.
+`#`, `>`, and `-` are replaced only at the beginning of a line. Spaces, tabs, the ideographic space `　`, or the same halfwidth symbol already inserted may come before it.
+
+The ideographic space `　` from a fullwidth Chinese input mode counts as Markdown whitespace. It becomes a halfwidth space when it is line indent, follows a heading or list marker, or follows a table pipe. So `＃　` becomes `# `, and `＃　标题` becomes `# 标题`. `你好　世界` in the middle of a sentence stays as it is.
 
 `+` follows the same rule while **Enable ++insert++ syntax** is off, so `＋ 项目` becomes `+ 项目`. After that switch is on, `+` is replaced anywhere outside code, and `＋＋插入＋＋` becomes `++插入++`.
 
