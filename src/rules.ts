@@ -222,6 +222,9 @@ export function evaluate(
 	}
 
 	if (!symbol) {
+		if (inserted === '\u3000' && settings.aliases['#']?.includes('＃') && /^ {0,3}#{1,6}$/.test(linePrefix(doc, insertPos))) {
+			return replaceInserted(insertPos, inserted, ' ');
+		}
 		if (inserted === '-') {
 			const aligned = convertAlignmentColon(doc, insertPos, inserted, settings);
 			if (aligned) return aligned;

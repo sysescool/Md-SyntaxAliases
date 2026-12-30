@@ -67,6 +67,20 @@ describe('CommonMark', () => {
 		expectTyped('＃＃＃＃＃＃ 标题', '###### 标题');
 	});
 
+	it('converts an ideographic space after an ATX heading marker', () => {
+		expectTyped('＃\u3000标题', '# 标题');
+		expectTyped('正文\n   ＃＃＃＃＃＃\u3000标题', '正文\n   ###### 标题');
+	});
+
+	it('preserves ideographic spaces outside heading separators', () => {
+		expectTyped('正文\u3000内容', '正文\u3000内容');
+		expectTyped('# 标题\u3000内容', '# 标题\u3000内容');
+		expectTyped('#######\u3000标题', '#######\u3000标题');
+		expectTyped('    #\u3000标题', '    #\u3000标题');
+		expectTyped('~~~\n#\u3000标题\n~~~', '~~~\n#\u3000标题\n~~~');
+		expectTyped('#\u3000标题', '#\u3000标题', normalizeSettings({ aliases: { '#': [] } }));
+	});
+
 	it('types setext headings', () => {
 		expectTyped('标题\n＝＝＝', '标题\n===');
 		expectTyped('标题\n－－－', '标题\n---');

@@ -65,6 +65,8 @@ While **Enable ==mark== syntax** is off, `=` is replaced only when the whole lin
 
 `.` is replaced only in an ordered-list position: after leading spaces or tabs are removed, what remains is 1 to 9 digits. So `1。 项目` becomes `1. 项目`. `句。` and `价格3。` stay as they are.
 
+With the `＃` alias enabled, typing a fullwidth space (U+3000) immediately after a heading marker turns it into a regular space: `＃　标题` becomes `# 标题`. Fullwidth spaces in the title stay unchanged.
+
 Typing `》引用` leaves `>引用` in the note. `《三体》` is still `《三体》`. `第＃` and `2024－` also stay as they are.
 
 ## Backtick
