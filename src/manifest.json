@@ -6,7 +6,7 @@
 		"desktop",
 		"mobile"
 	],
-	"version": "1.0.1",
+	"version": "1.0.2",
 	"name": "Md Syntax Aliases",
 	"description": "Customize alternative characters for Markdown syntax to improve multilingual typing compatibility.",
 	"author": "sysescool",
