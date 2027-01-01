@@ -322,7 +322,17 @@ describe('simplified Chinese defaults', () => {
 		assert.deepEqual(defaultSettings.aliases[']'], ['\u3011']);
 		assert.deepEqual(defaultSettings.aliases['('], ['\uFF08']);
 		assert.deepEqual(defaultSettings.aliases[')'], ['\uFF09']);
-		assert.deepEqual(defaultSettings.aliases['.'], ['\u3002']);
+		assert.deepEqual(defaultSettings.aliases['0'], ['\uFF10']);
+		assert.deepEqual(defaultSettings.aliases['1'], ['\uFF11']);
+		assert.deepEqual(defaultSettings.aliases['2'], ['\uFF12']);
+		assert.deepEqual(defaultSettings.aliases['3'], ['\uFF13']);
+		assert.deepEqual(defaultSettings.aliases['4'], ['\uFF14']);
+		assert.deepEqual(defaultSettings.aliases['5'], ['\uFF15']);
+		assert.deepEqual(defaultSettings.aliases['6'], ['\uFF16']);
+		assert.deepEqual(defaultSettings.aliases['7'], ['\uFF17']);
+		assert.deepEqual(defaultSettings.aliases['8'], ['\uFF18']);
+		assert.deepEqual(defaultSettings.aliases['9'], ['\uFF19']);
+		assert.deepEqual(defaultSettings.aliases['.'], ['\u3002', '\uFF0E']);
 		assert.deepEqual(defaultSettings.aliases[':'], ['\uFF1A']);
 		assert.deepEqual(defaultSettings.aliases['{'], []);
 		assert.deepEqual(defaultSettings.aliases['}'], []);
@@ -341,6 +351,41 @@ describe('simplified Chinese defaults', () => {
 		expectKeep('```\n1', '。');
 	});
 
+	it('converts a fullwidth numbered list marker to ASCII', () => {
+		expectKeep('１', '．');
+		expectKeep('１', '。');
+		expectKeep('１', '.');
+		expectReplace('1', '．', '.');
+		expectReplace('１．', '　', '1. ', 2);
+		expectReplace('１。', ' ', '1. ', 2);
+		expectReplace('１.', '\u3000', '1. ', 2);
+		expectReplace('１２．', '　', '12. ', 3);
+		expectReplace('  ３．', '　', '3. ', 2);
+		expectKeep('', '．');
+		expectKeep('句', '．');
+		expectKeep('价格３', '．');
+		expectKeep('１２３４５６７８９０', '．');
+		expectKeep('```\n１', '．');
+		expectKeep('１．', '项');
+		assert.equal(typeText('１。　项目'), '1. 项目');
+		assert.equal(typeText('１．'), '１．');
+		assert.equal(typeText('一。　项目'), '一。　项目');
+	});
+
+	it('uses configured digit aliases for ordered lists', () => {
+		const settings = withAliases({
+			'1': ['１', '一'],
+			'2': ['２', '二'],
+			'3': ['３', '三'],
+		});
+		assert.equal(typeText('一。　', settings), '1. ');
+		assert.equal(typeText('二。　第二', settings), '2. 第二');
+		assert.equal(typeText('三。\n', settings), '三。\n');
+		assert.equal(typeText('一般来说', settings), '一般来说');
+		const cleared = withAliases({ '1': [] });
+		assert.equal(typeText('１。　项目', cleared), '１。　项目');
+	});
+
 	it('leaves prose punctuation and multi-character input unchanged', () => {
 		expectKeep('句', '。');
 		expectKeep('啊', '，');
@@ -355,6 +400,8 @@ describe('alias lists', () => {
 	it('splits on commas and drops the syntax symbol itself', () => {
 		assert.deepEqual(parseAliasList(' ¥, ￥，€, $, , ＊ ', '$'), ['\u00A5', '\uFFE5', '€', '＊']);
 		assert.equal(formatAliasList(['¥', '￥']), '¥, ￥');
+		assert.deepEqual(parseAliasList('＿, ——', '_'), ['＿', '——']);
+		assert.deepEqual(parseAliasList('｀, ·, ・, ｀', '`'), ['\uFF40', '\u00B7', '\u30FB']);
 	});
 
 	it('reads stored comma-separated settings', () => {
@@ -412,10 +459,10 @@ describe('alias lists', () => {
 	});
 
 	it('replaces a filled-in alias for symbols that have no default', () => {
-		expectKeep('', '．');
-		const settings = withAliases({ '.': ['．'] });
-		expectReplace('1', '．', '.', 0, settings);
-		expectKeep('```\n', '．', settings);
+		expectKeep('', '＜');
+		const settings = withAliases({ '<': ['＜'] });
+		expectReplace('', '＜', '<', 0, settings);
+		expectKeep('```\n', '＜', settings);
 	});
 
 	it('follows the backtick rule for aliases other than the fullwidth grave', () => {

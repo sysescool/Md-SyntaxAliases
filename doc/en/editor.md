@@ -8,7 +8,7 @@ A typed character stays on screen first. It is replaced when **Replacement delay
 
 When Joplin's bracket pairing is on, typing `（` immediately becomes `（）`. The plugin treats that pair as one link opener: `「标题」（）` becomes `[标题]()`, and the cursor stays between the parentheses so the address can be typed next. `（）` in the middle of a sentence does not become a link.
 
-A commit of several characters at once is left unchanged. While superscript is on, the ellipsis `……` is the exception: it is recognized as a pair of `^` delimiters. The ideographic space `　` becomes a halfwidth space in a Markdown syntax position. See [Syntax symbols](syntax.md). That page also lists which replacements follow the switches under **Tools → Options → Markdown**.
+A commit of several characters at once is converted only when that text is exactly a multi-character alias. The ellipsis `……` is still recognized by the rules for `^`. After `_` is set to `——`, an input method that commits both dashes at once turns them into `_`. Other committed words stay as they are. The ideographic space `　` becomes a halfwidth space in a Markdown syntax position. After a fullwidth ordered-list marker, `１。　` becomes `1. ` when that space is typed. See [Syntax symbols](syntax.md). That page also lists which replacements follow the switches under **Tools → Options → Markdown**.
 
 This version runs in the CodeMirror 6 Markdown editor on Joplin 3.7 and later. The rich-text editor and the legacy Markdown editor do not replace text.
 

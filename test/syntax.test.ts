@@ -87,6 +87,9 @@ describe('CommonMark', () => {
 		expectTyped('》 Kent.\n》 Where is the king?', '> Kent.\n> Where is the king?');
 		expectTyped('》》 嵌套', '>> 嵌套');
 		expectTyped('》 外层\n》》 内层', '> 外层\n>> 内层');
+		expectTyped('》 》 嵌套', '> > 嵌套');
+		expectTyped('》 ＃ 标题', '> # 标题');
+		expectTyped('》 － 项目', '> - 项目');
 	});
 
 	it('types bullet lists with -, *, and +', () => {
@@ -111,6 +114,16 @@ describe('CommonMark', () => {
 			'3. Conclusion',
 		].join('\n');
 		expectTyped(typed, expected);
+		expectTyped('１． Introduction\n２． Main topic', '1. Introduction\n2. Main topic');
+		const chineseNumbers = normalizeSettings({
+			aliases: {
+				...defaultSettings.aliases,
+				'1': ['１', '一'],
+				'2': ['２', '二'],
+				'3': ['３', '三'],
+			},
+		});
+		expectTyped('一。　第一\n二。　第二\n三。　第三', '1. 第一\n2. 第二\n3. 第三', chineseNumbers);
 	});
 
 	it('types inline code', () => {
@@ -193,6 +206,9 @@ describe('CommonMark', () => {
 
 	it('types an autolink once a less-than alias is set', () => {
 		expectTyped('＜https://joplinapp.org>', '<https://joplinapp.org>', extended);
+		expectTyped('＜https://joplinapp.org》', '<https://joplinapp.org>', extended);
+		expectTyped('＜fake@example.com》', '<fake@example.com>', extended);
+		expectTyped('＜hello》', '<hello》', extended);
 	});
 });
 

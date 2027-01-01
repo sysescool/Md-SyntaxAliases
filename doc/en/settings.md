@@ -11,12 +11,15 @@ On desktop, symbol aliases are edited from the menu **Tools → Md Syntax Aliase
 ```text
 $    ¥, ￥
 #    ＃
+1    １, 一
 `    ｀, ·, ・
 ```
 
 A Chinese comma `，` separates entries the same way an English comma does. Spaces are removed. Written as `¥, ￥, €, £`, all four characters follow the rules for `$`. See [Syntax symbols](syntax.md).
 
-An entry that is the same character as the symbol is ignored. Writing another `$` on the `$` row has no effect.
+An alias may be one character or several. For example, `_` can be written `＿, ——`. `——` is two dashes, and it becomes one `_` only after both characters are typed.
+
+An entry that is the same character as the symbol is ignored. Writing another `$` on the `$` row has no effect. A repeated alias on the same row is kept only the first time. Written as `｀, ·, ・, ｀` on the backtick row, the last `｀` is the same as the first and does not add another spelling. Characters that only look alike must be entered separately when their code points differ.
 
 When the same character is entered on two rows, the higher row in the table wins.
 

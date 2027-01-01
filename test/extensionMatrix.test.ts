@@ -114,7 +114,7 @@ function checkAll(samples: readonly Sample[], features: MarkdownFeatures): void 
 	assert.equal(symbolInputsEnabled('$', features), features.katex || features.toc);
 	assert.equal(symbolInputsEnabled('{', features), features.katex || features.toc);
 	assert.equal(symbolInputsEnabled('}', features), features.katex || features.toc);
-	for (const symbol of ['#', '>', '-', '*', '_', '`', '~', '=', '+', '\\', '|', '!', '[', ']', '(', ')', '.', ':', '<']) {
+	for (const symbol of ['#', '>', '-', '*', '_', '`', '~', '=', '+', '\\', '|', '!', '[', ']', '(', ')', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.', ':', '<']) {
 		assert.equal(symbolInputsEnabled(symbol, features), true, symbol);
 	}
 }
@@ -136,6 +136,7 @@ const baseSamples: Sample[] = [
 	{ name: '链接', input: '【Joplin】（https://joplinapp.org）', expected: () => '[Joplin](https://joplinapp.org)' },
 	{ name: '图片', input: '！【图】（https://example.com）', expected: () => '![图](https://example.com)' },
 	{ name: '有序列表', input: '1。 项目', expected: () => '1. 项目' },
+	{ name: '全角有序列表', input: '１． 项目', expected: () => '1. 项目' },
 	{ name: '句号', input: '句。', expected: () => '句。' },
 	{ name: 'HTML', input: '这是 ＜b>粗</b>', expected: () => '这是 <b>粗</b>' },
 	{ name: '任务列表', input: '－ [ ] 牛奶', expected: () => '- [ ] 牛奶' },

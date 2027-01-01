@@ -148,6 +148,13 @@ export function canEvaluateInsertion(inserted: string): boolean {
 	return codePointLength(inserted) === 1 || inserted === ELLIPSIS;
 }
 
+export function canEvaluateTyped(inserted: string, settings: AliasSettings): boolean {
+	if (!inserted) return false;
+	if (canEvaluateInsertion(inserted)) return true;
+	if (inserted.length === 2 && autoClosing(inserted[0]) === inserted[1]) return true;
+	return isConfiguredAlias(settings, inserted);
+}
+
 // Same pairing table CodeMirror uses, plus the fullwidth brackets Joplin adds.
 // A character missing from the table closes as the next code point, so （ closes as ）.
 const definedClosing = '()[]{}<>«»»«［］｛｝';
@@ -164,6 +171,8 @@ export function autoClosing(open: string): string {
 
 export function evaluateTyped(doc: string, from: number, inserted: string, settings: AliasSettings): TextReplacement | null {
 	if (canEvaluateInsertion(inserted)) return evaluate(doc, from, inserted, settings);
+	const converted = evaluate(doc, from, inserted, settings);
+	if (converted) return converted;
 	if (inserted.length !== 2 || autoClosing(inserted[0]) !== inserted[1]) return null;
 	return evaluateOpener(doc, from, inserted[0], inserted[1], settings);
 }
@@ -209,28 +218,38 @@ export function evaluate(
 	inserted: string,
 	settings: AliasSettings,
 ): TextReplacement | null {
-	if (!canEvaluateInsertion(inserted)) return null;
 	if (insertPos < 0 || insertPos + inserted.length > doc.length) return null;
 	if (doc.slice(insertPos, insertPos + inserted.length) !== inserted) return null;
 
-	const symbol = symbolForAlias(settings, inserted);
+	const match = matchCompletedAlias(doc, insertPos, inserted, settings);
+	if (!match && !canEvaluateInsertion(inserted)) return null;
+
+	const at = match ? match.from : insertPos;
+	const token = match ? match.alias : inserted;
+	const symbol = match ? match.symbol : null;
 	if (symbol === '`' && inserted === FULLWIDTH_GRAVE) return replaceInserted(insertPos, inserted, '`');
 	if (symbol === '`') {
-		const dot = convertMiddleDot(doc, insertPos, inserted);
+		const dot = convertMiddleDot(doc, at, token);
 		if (dot) return dot;
 	}
 
-	if (isInsideCode(doc, insertPos)) return null;
+	if (isInsideCode(doc, at)) return null;
 
 	if (inserted === IDEOGRAPHIC_SPACE) {
 		const task = convertTaskCheckbox(doc, insertPos, inserted, settings);
 		if (task) return task;
+		const ordered = convertOrderedListAfterSpace(doc, insertPos, inserted, settings);
+		if (ordered) return ordered;
 		return convertIdeographicSpace(doc, insertPos, inserted);
 	}
 
 	if (inserted === ' ' || inserted === 'x' || inserted === 'X' || inserted === 'ｘ' || inserted === 'Ｘ') {
 		const task = convertTaskCheckbox(doc, insertPos, inserted, settings);
 		if (task) return task;
+		if (inserted === ' ') {
+			const ordered = convertOrderedListAfterSpace(doc, insertPos, inserted, settings);
+			if (ordered) return ordered;
+		}
 	}
 
 	if ((inserted === ELLIPSIS || inserted === '\u2026') && ellipsisOwnedByCaret(settings.aliases)) {
@@ -255,71 +274,79 @@ export function evaluate(
 			const task = convertTaskCheckbox(doc, insertPos, inserted, settings);
 			if (task) return task;
 		}
+		if (inserted === '.') return convertOrderedListMarker(doc, insertPos, inserted, settings);
+		if (inserted === '>') {
+			const autolink = convertAutolinkCloser(doc, insertPos, inserted, settings);
+			if (autolink) return autolink;
+		}
 		return null;
 	}
 
-	if (symbol === '#' || symbol === '>') {
-		if (isMarkPrefix(linePrefix(doc, insertPos), symbol)) return replaceInserted(insertPos, inserted, symbol);
+	if (symbol === '#') {
+		if (isMarkPrefix(linePrefix(doc, at), '#')) return replaceInserted(at, token, '#');
 		return null;
+	}
+
+	if (symbol === '>') {
+		if (isMarkPrefix(linePrefix(doc, at), '>')) return replaceInserted(at, token, '>');
+		return convertAutolinkCloser(doc, at, token, settings);
 	}
 
 	if (symbol === '-') {
-		const aligned = convertAlignmentColon(doc, insertPos, inserted, settings);
+		const aligned = convertAlignmentColon(doc, at, token, settings);
 		if (aligned) return aligned;
-		if (isMarkPrefix(linePrefix(doc, insertPos), '-')) return replaceInserted(insertPos, inserted, '-');
+		if (isMarkPrefix(linePrefix(doc, at), '-')) return replaceInserted(at, token, '-');
 		return null;
 	}
 
 	if (symbol === '=') {
-		if (settings.features.mark || isMarkPrefix(linePrefix(doc, insertPos), '=')) return replaceInserted(insertPos, inserted, '=');
+		if (settings.features.mark || isMarkPrefix(linePrefix(doc, at), '=')) return replaceInserted(at, token, '=');
 		return null;
 	}
 
 	if (symbol === '+') {
-		if (settings.features.insert || isMarkPrefix(linePrefix(doc, insertPos), '+')) return replaceInserted(insertPos, inserted, '+');
+		if (settings.features.insert || isMarkPrefix(linePrefix(doc, at), '+')) return replaceInserted(at, token, '+');
 		return null;
 	}
 
-	if (symbol === ':') return convertColon(doc, insertPos, inserted, settings);
+	if (symbol === ':') return convertColon(doc, at, token, settings);
 
-	if (symbol === '{' || symbol === '}') return convertBrace(doc, insertPos, inserted, symbol, settings);
+	if (symbol === '{' || symbol === '}') return convertBrace(doc, at, token, symbol, settings);
 
-	if (symbol === '.') {
-		if (isOrderedListPrefix(linePrefix(doc, insertPos))) return replaceInserted(insertPos, inserted, '.');
-		return null;
-	}
+	if (symbol === '.') return convertOrderedListMarker(doc, at, token, settings);
+	if (symbol !== null && symbol >= '0' && symbol <= '9') return null;
 
-	if (DIRECT_SYMBOLS.has(symbol)) return replaceInserted(insertPos, inserted, symbol);
+	if (DIRECT_SYMBOLS.has(symbol)) return replaceInserted(at, token, symbol);
 
 	if (symbol === '~') {
 		const tildeAliases = settings.aliases['~'] ?? [];
-		const paired = convertTildePair(doc, insertPos, inserted, tildeAliases);
+		const paired = convertTildePair(doc, at, token, tildeAliases);
 		if (paired) return paired;
 		if (!settings.features.sub) return null;
-		return convertSubscript(doc, insertPos, inserted, tildeAliases);
+		return convertSubscript(doc, at, token, tildeAliases);
 	}
 
 	if (symbol === '$') {
 		if (!settings.features.katex) return null;
-		return convertYen(doc, insertPos, inserted, settings.aliases['$'] ?? []);
+		return convertYen(doc, at, token, settings.aliases['$'] ?? []);
 	}
-	if (symbol === '^') return convertCaret(doc, insertPos, inserted, settings);
+	if (symbol === '^') return convertCaret(doc, at, token, settings);
 	if (symbol === '[') {
-		const image = convertImageMarker(doc, insertPos, inserted, settings.aliases['!'] ?? []);
+		const image = convertImageMarker(doc, at, token, settings.aliases['!'] ?? []);
 		if (image) return image;
 		const task = convertTaskCheckbox(doc, insertPos, inserted, settings);
 		if (task) return task;
 		if (!settings.features.footnote) return null;
-		return convertInlineFootnote(doc, insertPos, inserted, settings.aliases['^'] ?? []);
+		return convertInlineFootnote(doc, at, token, settings.aliases['^'] ?? []);
 	}
 	if (symbol === ']') {
 		const task = convertTaskCheckbox(doc, insertPos, inserted, settings);
 		if (task) return task;
-		if (settings.features.footnote && closesFootnote(doc, insertPos)) return replaceInserted(insertPos, inserted, ']');
+		if (settings.features.footnote && closesFootnote(doc, at)) return replaceInserted(at, token, ']');
 		return null;
 	}
-	if (symbol === '(') return convertLinkOpener(doc, insertPos, inserted, settings.aliases['['] ?? [], settings.aliases[']'] ?? []);
-	if (symbol === ')') return convertLinkCloser(doc, insertPos, inserted);
+	if (symbol === '(') return convertLinkOpener(doc, at, token, settings.aliases['['] ?? [], settings.aliases[']'] ?? []);
+	if (symbol === ')') return convertLinkCloser(doc, at, token);
 	return null;
 }
 
@@ -334,6 +361,31 @@ function symbolForAlias(settings: AliasSettings, inserted: string): string | nul
 		if ((settings.aliases[spec.symbol] ?? []).includes(inserted)) return spec.symbol;
 	}
 	return null;
+}
+
+function isConfiguredAlias(settings: AliasSettings, inserted: string): boolean {
+	return symbolForAlias(settings, inserted) !== null;
+}
+
+interface AliasMatch {
+	symbol: string;
+	alias: string;
+	from: number;
+}
+
+function matchCompletedAlias(doc: string, insertPos: number, inserted: string, settings: AliasSettings): AliasMatch | null {
+	const end = insertPos + inserted.length;
+	let best: AliasMatch | null = null;
+	for (const spec of syntaxSymbols) {
+		for (const alias of settings.aliases[spec.symbol] ?? []) {
+			if (!alias || alias.length > end) continue;
+			const from = end - alias.length;
+			if (from > insertPos) continue;
+			if (doc.slice(from, end) !== alias) continue;
+			if (!best || alias.length > best.alias.length) best = { symbol: spec.symbol, alias, from };
+		}
+	}
+	return best;
 }
 
 function ellipsisOwnedByCaret(aliases: Record<string, string[]>): boolean {
@@ -383,37 +435,142 @@ function convertIdeographicSpace(doc: string, insertPos: number, inserted: strin
 
 function isSyntacticSpacePosition(doc: string, pos: number): boolean {
 	const prefix = linePrefix(doc, pos);
-	if (isMarkdownSpaceRun(prefix)) return true;
-	let index = skipMarkdownSpaces(prefix);
-	if (index >= prefix.length) return true;
+	const body = prefix.slice(skipBlockQuotePrefix(prefix));
+	if (isMarkdownSpaceRun(body)) return true;
+	let index = skipMarkdownSpaces(body);
+	if (index >= body.length) return true;
 
-	const mark = prefix[index];
+	const mark = body[index];
 	if (mark === '#' || mark === '>' || mark === '-' || mark === '*' || mark === '+' || mark === '=') {
-		while (index < prefix.length && prefix[index] === mark) index += 1;
-		return skipMarkdownSpaces(prefix, index) === prefix.length;
+		while (index < body.length && body[index] === mark) index += 1;
+		return skipMarkdownSpaces(body, index) === body.length;
 	}
 
 	const digitsStart = index;
-	while (index < prefix.length && prefix[index] >= '0' && prefix[index] <= '9') index += 1;
+	while (index < body.length && body[index] >= '0' && body[index] <= '9') index += 1;
 	const digits = index - digitsStart;
-	if (digits >= 1 && digits <= 9 && prefix[index] === '.') {
-		return skipMarkdownSpaces(prefix, index + 1) === prefix.length;
+	if (digits >= 1 && digits <= 9 && body[index] === '.') {
+		return skipMarkdownSpaces(body, index + 1) === body.length;
 	}
 
-	if (!prefix.includes('|')) return false;
-	const cell = prefix.slice(prefix.lastIndexOf('|') + 1);
+	if (!body.includes('|')) return false;
+	const cell = body.slice(body.lastIndexOf('|') + 1);
 	return /^[ \t\u3000\-:]*$/.test(cell);
 }
 
-function isOrderedListPrefix(prefix: string): boolean {
-	const digits = prefix.slice(skipMarkdownSpaces(prefix));
-	return digits.length >= 1 && digits.length <= 9 && /^[0-9]+$/.test(digits);
+function orderedListDigitValue(char: string, settings: AliasSettings): string | null {
+	if (char >= '0' && char <= '9') return char;
+	for (let digit = 0; digit <= 9; digit += 1) {
+		const symbol = String(digit);
+		if ((settings.aliases[symbol] ?? []).includes(char)) return symbol;
+	}
+	return null;
+}
+
+function orderedListMarker(prefix: string, settings: AliasSettings): { digits: string; ascii: string } | null {
+	const body = prefix.slice(skipBlockQuotePrefix(prefix));
+	const digits = body.slice(skipMarkdownSpaces(body));
+	if (digits.length < 1 || digits.length > 9) return null;
+	let ascii = '';
+	for (const char of digits) {
+		const value = orderedListDigitValue(char, settings);
+		if (!value) return null;
+		ascii += value;
+	}
+	return { digits, ascii };
+}
+
+function convertOrderedListMarker(doc: string, insertPos: number, inserted: string, settings: AliasSettings): TextReplacement | null {
+	const marker = orderedListMarker(linePrefix(doc, insertPos), settings);
+	if (!marker) return null;
+	if (marker.ascii !== marker.digits || inserted === '.') return null;
+	return replaceInserted(insertPos, inserted, '.');
+}
+
+function isOrderedListPeriod(char: string, settings: AliasSettings): boolean {
+	return char === '.' || (settings.aliases['.'] ?? []).includes(char);
+}
+
+function convertOrderedListAfterSpace(
+	doc: string,
+	insertPos: number,
+	inserted: string,
+	settings: AliasSettings,
+): TextReplacement | null {
+	const prefix = linePrefix(doc, insertPos);
+	if (prefix.length < 2) return null;
+	const period = prefix[prefix.length - 1];
+	if (!isOrderedListPeriod(period, settings)) return null;
+	const marker = orderedListMarker(prefix.slice(0, -1), settings);
+	if (!marker) return null;
+	if (marker.ascii === marker.digits && period === '.') return null;
+	return {
+		from: insertPos - marker.digits.length - 1,
+		to: insertPos + inserted.length,
+		insert: `${marker.ascii}. `,
+		original: marker.digits + period + inserted,
+	};
+}
+
+function skipBlockQuotePrefix(prefix: string): number {
+	let index = 0;
+	let consumed = false;
+	while (index < prefix.length) {
+		let look = index;
+		while (look < prefix.length && isMarkdownSpace(prefix[look])) look += 1;
+		if (look >= prefix.length || prefix[look] !== '>') return consumed ? index : 0;
+		look += 1;
+		if (look < prefix.length && isMarkdownSpace(prefix[look])) look += 1;
+		index = look;
+		consumed = true;
+	}
+	return index;
 }
 
 function isMarkPrefix(prefix: string, ascii: string): boolean {
-	let index = skipMarkdownSpaces(prefix);
-	while (index < prefix.length && prefix[index] === ascii) index += 1;
-	return index === prefix.length;
+	const body = prefix.slice(skipBlockQuotePrefix(prefix));
+	let index = skipMarkdownSpaces(body);
+	while (index < body.length && body[index] === ascii) index += 1;
+	return index === body.length;
+}
+
+function closesAutolink(doc: string, pos: number): boolean {
+	const lineStart = doc.lastIndexOf('\n', pos - 1) + 1;
+	const before = doc.slice(lineStart, pos).replace(/\r/g, '');
+	const open = before.lastIndexOf('<');
+	if (open < 0) return false;
+	const inner = before.slice(open + 1);
+	if (!inner || inner.includes('>') || inner.includes('<')) return false;
+	return isAutolinkDestination(inner);
+}
+
+function convertAutolinkCloser(
+	doc: string,
+	insertPos: number,
+	inserted: string,
+	settings: AliasSettings,
+): TextReplacement | null {
+	if (inserted === '>' || !closesAutolink(doc, insertPos)) return null;
+	if (!(settings.aliases['>'] ?? []).includes(inserted)) return null;
+	return replaceInserted(insertPos, inserted, '>');
+}
+
+function isAutolinkDestination(text: string): boolean {
+	return isUriAutolink(text) || isEmailAutolink(text);
+}
+
+function isUriAutolink(text: string): boolean {
+	const match = /^([A-Za-z][A-Za-z0-9+.-]{1,31}):([^\s<>]*)$/.exec(text);
+	if (!match) return false;
+	for (const char of match[2]) {
+		const code = char.charCodeAt(0);
+		if (code < 32 || code === 127) return false;
+	}
+	return true;
+}
+
+function isEmailAutolink(text: string): boolean {
+	return /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/.test(text);
 }
 
 function isDelimiterStart(doc: string, pos: number): boolean {
@@ -552,7 +709,7 @@ function convertTaskCheckbox(
 	const openAliases = settings.aliases['['] ?? [];
 	const closeAliases = settings.aliases[']'] ?? [];
 
-	let index = skipMarkdownSpaces(line);
+	let index = skipMarkdownSpaces(line, skipBlockQuotePrefix(line));
 	if (index >= line.length) return null;
 	const marker = line[index];
 	if (marker !== '-' && marker !== '*' && marker !== '+') return null;
@@ -598,8 +755,9 @@ function convertImageMarker(doc: string, insertPos: number, inserted: string, ba
 	if (insertPos === 0) return null;
 	const bang = doc[insertPos - 1];
 	if (bang !== '!' && !bangAliases.includes(bang)) return null;
-	const beforeBang = insertPos === 1 ? undefined : doc[insertPos - 2];
-	if (!isLineBoundary(beforeBang)) return null;
+	const bangAt = insertPos - 1;
+	const beforeBang = bangAt === 0 ? undefined : doc[bangAt - 1];
+	if (!isLineBoundary(beforeBang) && skipBlockQuotePrefix(linePrefix(doc, bangAt)) !== linePrefix(doc, bangAt).length) return null;
 	const from = insertPos - 1;
 	const to = insertPos + inserted.length;
 	return {
@@ -670,15 +828,21 @@ function convertColon(doc: string, insertPos: number, inserted: string, settings
 	const previous = insertPos > 0 ? doc[insertPos - 1] : '';
 	const closeAliases = settings.aliases[']'] ?? [];
 	if (previous === ']' || closeAliases.includes(previous)) return replaceInserted(insertPos, inserted, ':');
-	if (settings.features.deflist && isMarkdownSpaceRun(linePrefix(doc, insertPos))) return replaceInserted(insertPos, inserted, ':');
+	if (settings.features.deflist && isDefinitionColonPrefix(linePrefix(doc, insertPos))) return replaceInserted(insertPos, inserted, ':');
 	return null;
+}
+
+function isDefinitionColonPrefix(prefix: string): boolean {
+	const body = prefix.slice(skipBlockQuotePrefix(prefix));
+	return isMarkdownSpaceRun(body);
 }
 
 function isTableDelimiterLine(doc: string, pos: number, colonAliases: readonly string[]): boolean {
 	const lineStart = doc.lastIndexOf('\n', pos - 1) + 1;
 	let lineEnd = doc.indexOf('\n', pos);
 	if (lineEnd < 0) lineEnd = doc.length;
-	const line = doc.slice(lineStart, lineEnd).replace(/\r/g, '');
+	const raw = doc.slice(lineStart, lineEnd).replace(/\r/g, '');
+	const line = raw.slice(skipBlockQuotePrefix(raw));
 	if (!line.includes('|')) return false;
 	let sawDash = false;
 	for (const char of line) {

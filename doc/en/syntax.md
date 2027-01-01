@@ -19,7 +19,7 @@ These symbols occur in base syntax. Their fields in the symbol table can always 
 | Symbol | Simplified Chinese default | Base syntax | Extended syntax | How it is replaced |
 | --- | --- | --- | --- | --- |
 | `#` | `＃` | Headings | | Start of a line only |
-| `>` | `》` | Block quote | | Start of a line only |
+| `>` | `》` | Block quote, autolink closer | | Start of a line for a quote; see below for autolinks |
 | `-` | `－` | Bullet list, thematic break, Setext heading, table separator | | Start of a line only |
 | `*` | `＊` | Emphasis, strong, lists, thematic break | The `*` in an abbreviation `*[HTML]:` | Anywhere outside code |
 | `_` | `＿` | Emphasis, strong, thematic break | Table of contents `[[_toc_]]` | Anywhere outside code |
@@ -34,11 +34,12 @@ These symbols occur in base syntax. Their fields in the symbol table can always 
 | `]` | `】` | Links, images | Footnotes, abbreviations, table of contents | See below |
 | `(` | `（` | Link destination | | Replaced only once the link structure is complete |
 | `)` | `）` | Link destination | | Replaced only when already inside a link destination |
-| `.` | `。` | Ordered list `1.` | | Only after digits at the start of a line |
+| `0`–`9` | `０`–`９` | Ordered-list numbers | | Not replaced on their own; wait for the following space |
+| `.` | `。`, `．` | Ordered list `1.` | | Only after digits at the start of a line |
 | `:` | `：` | Link definition `[text]:`, table alignment | Definition lists need **Enable deflist syntax**. Emoji needs **Enable markdown emoji**. The colon in a footnote or abbreviation definition sits where a link definition's colon sits | See below |
 | `<` | (empty) | HTML, autolink | | Once filled in, replaced directly outside code |
 
-`<` is empty by default. After you fill in an alias, it follows the table above. The default alias of `:` is `：`.
+`<` is empty by default. After you fill in an alias, it follows the table above. The default alias of `:` is `：`. An autolink also needs the closing `>` turned into a halfwidth character. See below.
 
 ## Symbols that occur only in extended syntax
 
@@ -59,15 +60,17 @@ Joplin turns math expressions, highlight, footnotes, and the table of contents o
 
 `#`, `>`, and `-` are replaced only at the beginning of a line. Spaces, tabs, the ideographic space `　`, or the same halfwidth symbol already inserted may come before it.
 
+A block quote can contain other block and inline syntax. The start-of-line check first skips `>` quote markers that are already written, so `》 ＃ 标题` becomes `> # 标题`, `》 － 项目` becomes `> - 项目`, and `》 》 嵌套` becomes `> > 嵌套`. Emphasis, ordered lists, task lists, tables, and images inside a quote still follow their own rules. `《三体》` is still `《三体》`.
+
 The ideographic space `　` from a fullwidth Chinese input mode counts as Markdown whitespace. It becomes a halfwidth space when it is line indent, follows a heading or list marker, or follows a table pipe. So `＃　` becomes `# `, and `＃　标题` becomes `# 标题`. `你好　世界` in the middle of a sentence stays as it is.
 
 `+` follows the same rule while **Enable ++insert++ syntax** is off, so `＋ 项目` becomes `+ 项目`. After that switch is on, `+` is replaced anywhere outside code, and `＋＋插入＋＋` becomes `++插入++`.
 
 While **Enable ==mark== syntax** is off, `=` is replaced only when the whole line is equals signs, which is a Setext heading. After that switch is on, `＝` is replaced anywhere outside code, and `＝＝高亮＝＝` becomes `==高亮==`.
 
-`.` is replaced only in an ordered-list position: after leading spaces or tabs are removed, what remains is 1 to 9 digits. So `1。 项目` becomes `1. 项目`. `句。` and `价格3。` stay as they are.
+`.` is replaced only in an ordered-list position: after leading spaces, tabs, or ideographic spaces are removed, what remains is 1 to 9 digits. After halfwidth digits, `。` or `．` becomes `.` immediately, so `1。 项目` becomes `1. 项目`. Each of `0` through `9` has its own alias row. The defaults are `０` through `９`, and you can add spellings such as `一` and `二`. Those aliases stay until the following space, then the whole marker becomes halfwidth, so `１。　` becomes `1. `, and `１． 项目` becomes `1. 项目`. After `一` is filled in, `一。　` becomes `1. `. `１。` alone stays as it is. `句。` and `价格3。` stay as they are. Chinese numerals of two or more characters, such as `十` and `十一`, are not converted by numeric value into `10` and `11`.
 
-Typing `》引用` leaves `>引用` in the note. `《三体》` is still `《三体》`. `第＃` and `2024－` also stay as they are.
+Typing `》引用` leaves `>引用` in the note. `《三体》` is still `《三体》`. `第＃` and `2024－` also stay as they are. An alias of `>` also becomes `>` when it closes an autolink. See below.
 
 ## Backtick
 
@@ -79,6 +82,8 @@ The other characters in the list follow a different rule, so a middle dot inside
 - Inside inline code that is already open, typing another one closes it.
 - Joplin uses CommonMark fences: three or more backticks on a line are a code block, and the closing line must be at least as long as the opening line. A run of `·` therefore produces `` ``` ``, and typing more still works. A `·` alone on a line inside a code block closes it. A `·` written in the code body stays as it is.
 - `迈克尔·乔丹` and `A·B` stay as they are.
+
+A repeated alias on the same row is kept only the first time. Written as `｀, ·, ・, ｀` on the `` ` `` row, the last `｀` is the same character as the first, U+FF40 FULLWIDTH GRAVE ACCENT, so it does not add another spelling. A halfwidth `` ` `` U+0060 is the symbol itself and is ignored too. Other characters that only look like a grave accent must be entered by their real code point, for example `ˋ` U+02CB or `‵` U+2035. `·` is U+00B7 and `・` is U+30FB; they are not the same character as `•` or `∙`. Only `｀` becomes a backtick inside code. Other aliases added later still follow the middle-dot rules above.
 
 ## Tilde
 
@@ -106,7 +111,13 @@ With the multimarkdown table extension on, two `＾` in a row become `^^`. While
 
 When all three switches are off, `^` cannot be edited in the symbol table. The hint is: "None of the following extensions is enabled: footnotes, ^sup^ syntax, multimarkdown table extension".
 
-Every other alias is a single character.
+## Multi-character aliases
+
+An alias may be one character or several. The default aliases of `^` already include `……`. After `_` is set to `＿, ——`, each `_` corresponds to one whole alias: `＿＿bold＿＿` becomes `__bold__`, `——bold——` becomes `_bold_`, and `————bold————` becomes `__bold__`. `——` is two U+2014 EM DASH characters. A single `—` stays as it is. An input method may commit both dashes at once, or you may type them in two steps.
+
+A multi-character alias follows the same replacement rule as its symbol, outside code. `_` is replaced anywhere outside code, so after `——` is added, `中文——中文` in a sentence also becomes `中文_中文`. Leave `——` off the `_` row if prose dashes should stay.
+
+If a shorter alias is a prefix of a longer one, the longer alias cannot complete once the shorter rule has already applied. For example, if `-` has `—` and `_` has `——`, `——` at the start of a line becomes `--`. In the middle of a sentence `-` is not replaced, so `词——` still becomes `词_`.
 
 ## Math and the table of contents
 
@@ -145,6 +156,12 @@ After **Enable markdown emoji** is on, a colon is replaced anywhere outside code
 A task list converts the brackets after the list marker and space: `- 【 】 task` becomes `- [ ] task`, and `- 【x】 task` becomes `- [x] task`. `*` lists, `+` lists, and indented task items are replaced the same way. If bracket pairing first produces `【】`, typing a space or `x` in the middle still converts. A lone `【注释】`, or `- 【文字】`, stays as it is.
 
 With footnotes on, the brackets also work with `^`: `【＾1】` and `【……1】` become `[^1]`, and `＾【注】` and `……【注】` become `^[注]`. `[toc]`, `[[toc]]`, and `[[_toc_]]` use brackets and `_`, which follow base syntax. `${toc}` is described under math and the table of contents.
+
+## Autolinks
+
+A CommonMark autolink is written `<https://www.markdownguide.org>` or `<fake@example.com>`. The text inside the angle brackets must be a URL or an email address. `<` has no default alias. After `＜` is filled in for `<`, `＜` becomes `<` anywhere outside code. When the closer is typed, an alias of `>` becomes `>` if the text inside is already a URL or an email address. The default `》` is enough: `＜https://www.markdownguide.org》` becomes `<https://www.markdownguide.org>`, and `＜fake@example.com》` becomes `<fake@example.com>`. Both `http` and `https` work. Other URLs with a scheme follow the CommonMark autolink rules.
+
+If the inside is not a URL or an email address, as in `＜hello》` or `＜not-a-url》`, the closing `》` stays as it is. A halfwidth `>` is already the end of an autolink and does not need to be replaced. Nothing is replaced inside a code block or inline code.
 
 ## Code regions
 

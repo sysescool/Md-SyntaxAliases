@@ -1,7 +1,7 @@
 import { isolateHistory } from '@codemirror/commands';
 import { EditorSelection, Prec, Transaction } from '@codemirror/state';
 import { EditorView, keymap, ViewPlugin, ViewUpdate } from '@codemirror/view';
-import { canEvaluateInsertion, editorCommands, evaluateOpener, evaluateTyped, normalizeSettings, TextReplacement } from './rules';
+import { editorCommands, evaluateOpener, evaluateTyped, normalizeSettings, TextReplacement } from './rules';
 
 interface CodeMirrorWrapper {
 	cm6?: unknown;
@@ -506,7 +506,7 @@ function singleTypedCharacter(tr: Transaction): { from: number; text: string } |
 		from = fromB;
 		text = inserted.toString();
 	});
-	if (count !== 1 || (!canEvaluateInsertion(text) && text.length !== 2)) return null;
+	if (count !== 1 || !text) return null;
 	return { from, text };
 }
 

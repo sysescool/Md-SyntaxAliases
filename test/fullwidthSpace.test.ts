@@ -28,6 +28,7 @@ describe('fullwidth spaces in Markdown syntax', () => {
 		assert.equal(typeText(`${FW}》${FW}引用`), ' > 引用');
 		assert.equal(typeText(`${FW}－${FW}项目`), ' - 项目');
 		assert.equal(typeText(`${FW}1。${FW}第一`), ' 1. 第一');
+		assert.equal(typeText(`${FW}１．${FW}第一`), ' 1. 第一');
 	});
 
 	it('converts the space after quotes, lists, and ordered items', () => {
@@ -37,6 +38,7 @@ describe('fullwidth spaces in Markdown syntax', () => {
 		assert.equal(typeText(`＊${FW}项目`), '* 项目');
 		assert.equal(typeText(`＋${FW}项目`), '+ 项目');
 		assert.equal(typeText(`1。${FW}项目`), '1. 项目');
+		assert.equal(typeText(`１．${FW}项目`), '1. 项目');
 		assert.equal(typeText(`标题\n＝＝＝`), '标题\n===');
 		assert.equal(typeText(`＝${FW}`), '= ');
 	});
